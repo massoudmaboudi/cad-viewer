@@ -19,13 +19,13 @@ export interface AcUiMouseBindingsPanelOptions {
   value: AcApMouseBindings
   /** Show the "restore built-in defaults" button below the fields. */
   showReset?: boolean
-  /** Show the live viewer's optional 2D selection-drag pan control. */
-  showSelectionDragPan?: boolean
   /**
    * `split` places the 2D and 3D sections side by side (stacked again on
    * narrow screens). Defaults to `stacked`.
    */
   layout?: 'stacked' | 'split'
+  /** Show the live viewer's optional 2D selection-drag pan control. */
+  showSelectionDragPan?: boolean
 }
 
 function t(key: string): string {
@@ -56,9 +56,9 @@ export class AcUiMouseBindingsPanel {
    * @param options - Initial bindings and whether to show the reset button.
    */
   constructor(options: AcUiMouseBindingsPanelOptions) {
+    this.showSelectionDragPan = options.showSelectionDragPan ?? false
     AcUiMouseBindingsPanel.ensureStyles()
     this.draft = cloneBindings(options.value)
-    this.showSelectionDragPan = options.showSelectionDragPan ?? false
 
     this.root = document.createElement('div')
     this.root.className = 'ml-ui-mouse-bindings'
@@ -149,7 +149,10 @@ export class AcUiMouseBindingsPanel {
           this.draft['2d'].panOnSelectDrag = checkbox.checked
           this.clearError()
         })
-        label.append(checkbox, document.createTextNode(t('panOnSelectDrag')))
+        label.append(
+          checkbox,
+          document.createTextNode(AcApI18n.t('main.optionsDlg.panOnSelectDrag'))
+        )
         section.appendChild(label)
       }
       this.content.appendChild(section)

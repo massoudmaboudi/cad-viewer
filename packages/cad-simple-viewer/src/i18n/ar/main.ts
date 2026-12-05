@@ -137,7 +137,6 @@ export default {
     mode3d: 'وضع الدوران ثلاثي الأبعاد',
     select: 'تحديد / اختيار نقطة',
     pan: 'تحريك العرض',
-    panOnSelectDrag: 'تحريك العرض عند سحب زر التحديد',
     orbit: 'تدوير العرض',
     confirm: 'تأكيد الأمر',
     button: 'زر الماوس',
@@ -150,6 +149,7 @@ export default {
   },
   optionsDlg: {
     title: 'خيارات',
+    panOnSelectDrag: 'تحريك العرض عند سحب زر التحديد',
     close: 'إغلاق',
     ok: 'موافق',
     cancel: 'إلغاء',

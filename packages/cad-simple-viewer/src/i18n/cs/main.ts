@@ -138,7 +138,6 @@ export default {
     mode3d: 'Režim 3D oběžné dráhy',
     select: 'Vybrat / určit bod',
     pan: 'Posunout',
-    panOnSelectDrag: 'Tažením výběrového tlačítka posouvat pohled',
     orbit: 'Otáčet pohled',
     confirm: 'Potvrdit příkaz',
     button: 'Tlačítko myši',
@@ -151,6 +150,7 @@ export default {
   },
   optionsDlg: {
     title: 'Možnosti',
+    panOnSelectDrag: 'Tažením výběrového tlačítka posouvat pohled',
     close: 'Zavřít',
     ok: 'OK',
     cancel: 'Storno',

@@ -139,7 +139,6 @@ export default {
     mode3d: '3D 궤도 모드',
     select: '선택 / 점 지정',
     pan: '초점이동',
-    panOnSelectDrag: '선택 버튼을 드래그하여 초점이동',
     orbit: '궤도 회전',
     confirm: '명령 확인',
     button: '마우스 버튼',
@@ -152,6 +151,7 @@ export default {
   },
   optionsDlg: {
     title: '옵션',
+    panOnSelectDrag: '선택 버튼을 드래그하여 초점이동',
     close: '닫기',
     ok: '확인',
     cancel: '취소',
