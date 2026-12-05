@@ -138,6 +138,7 @@ export default {
     mode3d: '3B yörünge modu',
     select: 'Seç / nokta belirle',
     pan: 'Kaydır',
+    panOnSelectDrag: 'Seçim düğmesini sürükleyerek görünümü kaydır',
     orbit: 'Yörüngede döndür',
     confirm: 'Komutu onayla',
     button: 'Fare düğmesi',

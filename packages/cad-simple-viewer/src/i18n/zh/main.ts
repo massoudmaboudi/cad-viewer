@@ -134,6 +134,7 @@ export default {
     mode3d: '三维动态观察模式',
     select: '选择 / 指定点',
     pan: '平移',
+    panOnSelectDrag: '拖动选择按钮时平移视图',
     orbit: '三维动态观察',
     confirm: '确认命令',
     button: '鼠标按钮',

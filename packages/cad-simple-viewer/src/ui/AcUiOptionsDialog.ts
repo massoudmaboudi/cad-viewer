@@ -243,6 +243,7 @@ export class AcUiOptionsDialog extends AcUiDialog {
     this.mousePanel = new AcUiMouseBindingsPanel({
       value: this.appliedMouseBindings,
       showReset: true,
+      showSelectionDragPan: true,
       layout: 'split'
     })
 

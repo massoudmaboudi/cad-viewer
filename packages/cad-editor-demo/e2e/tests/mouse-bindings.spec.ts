@@ -13,6 +13,12 @@ const fixture = path.resolve(
   'fixtures',
   'minimal-line.dxf'
 )
+const layoutsFixture = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '..',
+  'fixtures',
+  'find-layouts.dxf'
+)
 
 type ViewerWindow = Window & { AcApDocManager: typeof AcApDocManager }
 
@@ -255,6 +261,229 @@ test('mouse bindings are editable in the Options dialog', async ({ page }) => {
   expect(saved.mouseBindings['2d'].pan).toBe('right')
 })
 
+test('opt-in selection-button drag pans only after the click threshold', async ({
+  page
+}) => {
+  const dialog = await openSettings(page)
+  await dialog
+    .getByRole('checkbox', { name: 'Pan when dragging the selection button' })
+    .check()
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  const saved = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem('mlightcad.settings.cad-viewer') ?? '{}')
+  )
+  expect(saved.mouseBindings['2d'].panOnSelectDrag).toBe(true)
+
+  const point = await lineMidpoint(page)
+  const beforeClick = (await viewerState(page)).target
+  await page.mouse.move(point.x, point.y)
+  await page.mouse.down()
+  await page.mouse.move(point.x + 1, point.y)
+  expect((await viewerState(page)).target).toEqual(beforeClick)
+  await page.mouse.up()
+  await expect
+    .poll(() => viewerState(page).then(state => state.selection.length))
+    .toBe(1)
+
+  const canvas = page.locator('.ml-cad-container canvas').first()
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('Canvas bounding box is unavailable')
+  const x = box.x + box.width * 0.7
+  const y = box.y + box.height * 0.7
+  const beforePan = (await viewerState(page)).target
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 1, y)
+  expect((await viewerState(page)).target).toEqual(beforePan)
+  await page.mouse.move(x + 2, y)
+  await expect
+    .poll(() => viewerState(page).then(state => state.target))
+    .not.toEqual(beforePan)
+  await expect(page.locator('.ml-jig-preview-rect')).toHaveCount(0)
+  await expect(canvas).toHaveCSS('cursor', 'grab')
+  await page.mouse.move(x + 60, y + 25, { steps: 6 })
+  await page.mouse.up()
+  await expect(canvas).not.toHaveCSS('cursor', 'grab')
+  expect((await viewerState(page)).selection).toHaveLength(1)
+
+  const beforeMiddlePan = (await viewerState(page)).target
+  await page.mouse.move(x, y)
+  await page.mouse.down({ button: 'middle' })
+  await page.mouse.move(x + 40, y + 20, { steps: 5 })
+  await page.mouse.up({ button: 'middle' })
+  await expect
+    .poll(() => viewerState(page).then(state => state.target))
+    .not.toEqual(beforeMiddlePan)
+  expect((await viewerState(page)).selection).toHaveLength(1)
+
+  const grip = page.locator('.ml-grip-handle').first()
+  await expect(grip).toBeVisible()
+  const gripBox = await grip.boundingBox()
+  if (!gripBox) throw new Error('Grip bounding box is unavailable')
+  const beforeGrip = await viewerState(page)
+  await page.mouse.move(
+    gripBox.x + gripBox.width / 2,
+    gripBox.y + gripBox.height / 2
+  )
+  await page.mouse.down()
+  await page.mouse.move(
+    gripBox.x + gripBox.width / 2 + 30,
+    gripBox.y + gripBox.height / 2 - 20,
+    { steps: 6 }
+  )
+  await page.mouse.up()
+  await expect
+    .poll(() => viewerState(page).then(state => state.firstLine))
+    .not.toEqual(beforeGrip.firstLine)
+  expect((await viewerState(page)).target).toEqual(beforeGrip.target)
+})
+
+test('selection drag panning follows remapped buttons and can be disabled', async ({
+  page
+}) => {
+  const dialog = await openSettings(page)
+  await dialog
+    .locator('[data-mode="2d"][data-action="select"] select')
+    .selectOption('right')
+  await dialog
+    .locator('[data-mode="2d"][data-action="confirm"] select')
+    .selectOption('left')
+  await dialog
+    .getByRole('checkbox', { name: 'Pan when dragging the selection button' })
+    .check()
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click()
+
+  const point = await lineMidpoint(page)
+  await page.mouse.click(point.x, point.y, { button: 'right' })
+  await expect
+    .poll(() => viewerState(page).then(state => state.selection.length))
+    .toBe(1)
+  const removePoint = await worldToClient(page, 25, 0)
+  await page.keyboard.down('Shift')
+  await page.mouse.click(removePoint.x, removePoint.y, { button: 'right' })
+  await page.keyboard.up('Shift')
+  await expect
+    .poll(() => viewerState(page).then(state => state.selection.length))
+    .toBe(0)
+
+  const canvas = page.locator('.ml-cad-container canvas').first()
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('Canvas bounding box is unavailable')
+  const x = box.x + box.width * 0.7
+  const y = box.y + box.height * 0.7
+  const beforePan = (await viewerState(page)).target
+  await page.mouse.move(x, y)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(x + 40, y + 20, { steps: 5 })
+  await page.mouse.up({ button: 'right' })
+  await expect
+    .poll(() => viewerState(page).then(state => state.target))
+    .not.toEqual(beforePan)
+  expect((await viewerState(page)).selection).toHaveLength(0)
+
+  const secondDialog = await openSettings(page)
+  await secondDialog
+    .getByRole('checkbox', { name: 'Pan when dragging the selection button' })
+    .uncheck()
+  await secondDialog.getByRole('button', { name: 'OK', exact: true }).click()
+  const beforeBox = (await viewerState(page)).target
+  await selectLineByBox(page)
+  await expect
+    .poll(() => viewerState(page).then(state => state.selection.length))
+    .toBe(1)
+  expect((await viewerState(page)).target).toEqual(beforeBox)
+})
+
+test('selection drag panning leaves command and 3D selection unchanged', async ({
+  page
+}) => {
+  const dialog = await openSettings(page)
+  await dialog
+    .getByRole('checkbox', { name: 'Pan when dragging the selection button' })
+    .check()
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click()
+  await lineMidpoint(page)
+
+  await startCommand(page, 'erase')
+  let start = await worldToClient(page, -10, -5)
+  let end = await worldToClient(page, 110, 5)
+  const beforeCommandDrag = (await viewerState(page)).target
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(end.x, end.y, { steps: 6 })
+  await page.mouse.up()
+  await expect
+    .poll(() => viewerState(page).then(state => state.selection.length))
+    .toBe(1)
+  expect((await viewerState(page)).target).toEqual(beforeCommandDrag)
+  await page.keyboard.press('Escape')
+  await expect
+    .poll(() => viewerState(page).then(state => state.active))
+    .toBe(false)
+
+  await page.locator('.ml-orbit-mode-button').click()
+  start = await worldToClient(page, -10, -5)
+  end = await worldToClient(page, 110, 5)
+  const before3dDrag = (await viewerState(page)).target
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(end.x, end.y, { steps: 6 })
+  await page.mouse.up()
+  await expect
+    .poll(() => viewerState(page).then(state => state.selection.length))
+    .toBe(1)
+  expect((await viewerState(page)).target).toEqual(before3dDrag)
+})
+
+test('selection drag panning survives mode and layout changes', async ({
+  page
+}) => {
+  await page.goto('/')
+  await uploadFixture(page, layoutsFixture)
+  await expect(page.locator('.ml-layout-tabs-button')).toHaveCount(3, {
+    timeout: 60_000
+  })
+  const dialog = await openSettings(page)
+  await dialog
+    .getByRole('checkbox', { name: 'Pan when dragging the selection button' })
+    .check()
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click()
+
+  const canvas = page.locator('.ml-cad-container canvas').first()
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('Canvas bounding box is unavailable')
+  const x = box.x + box.width * 0.7
+  const y = box.y + box.height * 0.7
+  const beforeChange = (await viewerState(page)).target
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.evaluate(() => {
+    const view = (window as ViewerWindow).AcApDocManager.instance.curView
+    view.mode = 1
+  })
+  await page.mouse.move(x + 30, y + 20, { steps: 4 })
+  await page.mouse.up()
+  expect((await viewerState(page)).target).toEqual(beforeChange)
+  await page.evaluate(() => {
+    const view = (window as ViewerWindow).AcApDocManager.instance.curView
+    view.mode = 0
+  })
+
+  for (const name of ['Planta', 'Model']) {
+    await page.locator('.ml-layout-tabs-button', { hasText: name }).click()
+    const beforePan = (await viewerState(page)).target
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x + 40, y + 20, { steps: 5 })
+    await page.mouse.up()
+    await expect
+      .poll(() => viewerState(page).then(state => state.target))
+      .not.toEqual(beforePan)
+  }
+})
+
 test('custom 2D bindings work for selection, point input, pan and confirmation', async ({
   page
 }) => {
@@ -403,6 +632,11 @@ for (const shift of [false, true]) {
     await dialog
       .locator('[data-mode="2d"][data-action="confirm"] select')
       .selectOption('middle')
+    await dialog
+      .getByRole('checkbox', {
+        name: 'Pan when dragging the selection button'
+      })
+      .check()
     await dialog.getByRole('button', { name: 'OK', exact: true }).click()
     await expect(dialog).toBeHidden()
 
@@ -521,6 +755,11 @@ test.describe('touch input', () => {
     await dialog
       .locator('[data-mode="2d"][data-action="confirm"] select')
       .selectOption('middle')
+    await dialog
+      .getByRole('checkbox', {
+        name: 'Pan when dragging the selection button'
+      })
+      .check()
     await dialog.getByRole('button', { name: 'OK', exact: true }).click()
     await expect(dialog).toBeHidden()
 

@@ -99,6 +99,17 @@ describe('mouse bindings', () => {
     ).not.toThrow()
   })
 
+  it('accepts opt-in 2D selection-button drag panning', () => {
+    const bindings = acapResolveMouseBindings({
+      '2d': { select: 'right', confirm: 'left', panOnSelectDrag: true }
+    })
+
+    expect(bindings['2d'].panOnSelectDrag).toBe(true)
+    expect(bindings['2d'].pan).toBe('middle')
+    expect(acapFindMouseBindingConflict(bindings)).toBeUndefined()
+    expect(acapDefaultMouseBindings()['2d'].panOnSelectDrag).not.toBe(true)
+  })
+
   it('rejects invalid buttons, keyboard configuration and unknown actions', () => {
     expect(() =>
       acapResolveMouseBindings({
@@ -112,6 +123,12 @@ describe('mouse bindings', () => {
     ).toThrow()
     expect(() =>
       acapResolveMouseBindings({ '2d': { panning: 'right' } })
+    ).toThrow()
+    expect(() =>
+      acapResolveMouseBindings({ '2d': { panOnSelectDrag: 'true' } })
+    ).toThrow()
+    expect(() =>
+      acapResolveMouseBindings({ '3d': { panOnSelectDrag: true } })
     ).toThrow()
   })
 })

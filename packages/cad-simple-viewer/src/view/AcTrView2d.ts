@@ -696,38 +696,6 @@ export class AcTrView2d extends AcEdBaseView {
 
     super(renderer.domElement, container)
     this._disposeCanvasTouchCallout = disposeCanvasTouchCallout
-    const onProgressiveInput = () => this.noteProgressiveUserInput()
-    // Pointer and wheel both claim shortcut focus so undo/erase still work
-    // after zooming without a prior click, without stealing focus from host
-    // inputs/textareas/contenteditable fields.
-    const onCanvasPointerDown = (event: PointerEvent) => {
-      onProgressiveInput()
-      this.focusViewerForShortcuts()
-      if (event.pointerType !== 'touch') {
-        this._layoutViewManager?.activeLayoutView?.configureMouseDown(event)
-      }
-    }
-    const onCanvasWheel = () => {
-      onProgressiveInput()
-      this.focusViewerForShortcuts()
-    }
-    renderer.domElement.addEventListener('pointerdown', onCanvasPointerDown, {
-      capture: true
-    })
-    renderer.domElement.addEventListener('wheel', onCanvasWheel, {
-      capture: true,
-      passive: true
-    })
-    this._disposeProgressiveInputWatch = () => {
-      renderer.domElement.removeEventListener(
-        'pointerdown',
-        onCanvasPointerDown,
-        { capture: true }
-      )
-      renderer.domElement.removeEventListener('wheel', onCanvasWheel, {
-        capture: true
-      })
-    }
     this._gripManager = new AcEdGripManager(this)
     this._keyHandler = new AcEdViewKeyHandler(this)
     if (options.calculateSizeCallback) {
@@ -863,6 +831,170 @@ export class AcTrView2d extends AcEdBaseView {
       clearSelectionPreview()
     }
 
+    const viewDomSignal = this._viewDomAbort.signal
+    let selectionPan:
+      | {
+          pointerId: number
+          button: number
+          start: AcGePoint2dLike
+          layout: AcTrLayoutView
+          dragging: boolean
+          cancelled: boolean
+          previousCursor?: AcEdCorsorType
+        }
+      | undefined
+
+    const canContinueSelectionPan = (
+      gesture: NonNullable<typeof selectionPan>
+    ) =>
+      this._layoutViewManager?.activeLayoutView === gesture.layout &&
+      gesture.layout.enabled &&
+      !gesture.layout.freeOrbitEnabled &&
+      canHandleSelectionGesture() &&
+      AcApSettingManager.instance.get('mouseBindings')['2d'].panOnSelectDrag ===
+        true
+
+    const restoreSelectionPanCursor = (
+      gesture: NonNullable<typeof selectionPan>
+    ) => {
+      if (
+        gesture.previousCursor !== undefined &&
+        this.editor.currentCursor === AcEdCorsorType.Grab
+      ) {
+        this.setCursor(gesture.previousCursor)
+      }
+      gesture.previousCursor = undefined
+    }
+
+    const releaseSelectionPan = () => {
+      if (!selectionPan) return
+      selectionPan.layout.panEnabled = true
+      restoreSelectionPanCursor(selectionPan)
+      selectionPan = undefined
+    }
+
+    // OrbitControls receives the original down event, but cannot move the
+    // camera until the same threshold used for click selection is crossed.
+    const onCanvasPointerDown = (event: PointerEvent) => {
+      this.noteProgressiveUserInput()
+      this.focusViewerForShortcuts()
+      if (event.pointerType === 'touch') return
+
+      const layout = this._layoutViewManager?.activeLayoutView
+      const startSelectionPan =
+        event.pointerType === 'mouse' &&
+        event.isPrimary &&
+        layout?.enabled === true &&
+        layout.panEnabled &&
+        !layout.freeOrbitEnabled &&
+        canHandleSelectionGesture() &&
+        !acedShouldIgnoreCompatMouse() &&
+        this.isMouseSelectionGesture(event) &&
+        AcApSettingManager.instance.get('mouseBindings')['2d']
+          .panOnSelectDrag === true
+      layout?.configureMouseDown(event, startSelectionPan)
+      if (startSelectionPan && layout) {
+        selectionPan = {
+          pointerId: event.pointerId,
+          button: event.button,
+          start: { x: event.clientX, y: event.clientY },
+          layout,
+          dragging: false,
+          cancelled: false
+        }
+      }
+    }
+    this.canvas.addEventListener('pointerdown', onCanvasPointerDown, {
+      capture: true,
+      signal: viewDomSignal
+    })
+    this.canvas.addEventListener(
+      'mousedown',
+      event => {
+        if (selectionPan && event.button === selectionPan.button) {
+          selectionPan.layout.panEnabled = false
+        }
+      },
+      { capture: true, signal: viewDomSignal }
+    )
+    document.addEventListener(
+      'pointermove',
+      event => {
+        const gesture = selectionPan
+        if (!gesture || event.pointerId !== gesture.pointerId) return
+        if (!canContinueSelectionPan(gesture)) {
+          gesture.cancelled = true
+          gesture.layout.panEnabled = false
+          restoreSelectionPanCursor(gesture)
+          resetSelectionDrag()
+          return
+        }
+        if (
+          !gesture.cancelled &&
+          !gesture.dragging &&
+          !this.isSelectionClick(gesture.start, {
+            x: event.clientX,
+            y: event.clientY
+          })
+        ) {
+          gesture.dragging = true
+          resetSelectionDrag()
+          gesture.layout.panEnabled = true
+          if (this.editor.currentCursor !== AcEdCorsorType.Grab) {
+            gesture.previousCursor = this.editor.currentCursor
+            this.setCursor(AcEdCorsorType.Grab)
+          }
+        }
+      },
+      { capture: true, signal: viewDomSignal }
+    )
+    const endSelectionPan = (event: PointerEvent) => {
+      const gesture = selectionPan
+      if (!gesture || event.pointerId !== gesture.pointerId) return
+      if (
+        event.type !== 'pointerup' ||
+        gesture.cancelled ||
+        gesture.dragging ||
+        !canContinueSelectionPan(gesture) ||
+        !this.isSelectionClick(gesture.start, {
+          x: event.clientX,
+          y: event.clientY
+        })
+      ) {
+        resetSelectionDrag()
+      }
+      releaseSelectionPan()
+    }
+    document.addEventListener('pointerup', endSelectionPan, {
+      capture: true,
+      signal: viewDomSignal
+    })
+    document.addEventListener('pointercancel', endSelectionPan, {
+      capture: true,
+      signal: viewDomSignal
+    })
+    window.addEventListener(
+      'blur',
+      () => {
+        if (!selectionPan) return
+        resetSelectionDrag()
+        releaseSelectionPan()
+      },
+      { signal: viewDomSignal }
+    )
+    this.canvas.addEventListener(
+      'wheel',
+      () => {
+        this.noteProgressiveUserInput()
+        this.focusViewerForShortcuts()
+      },
+      { capture: true, passive: true, signal: viewDomSignal }
+    )
+    this._disposeProgressiveInputWatch = () => {
+      resetSelectionDrag()
+      releaseSelectionPan()
+    }
+
     const beginSelectionPreview = (clientX: number, clientY: number) => {
       selectionStartCanvas = this.viewportToCanvas({
         x: clientX,
@@ -978,8 +1110,6 @@ export class AcTrView2d extends AcEdBaseView {
       selectionStartCanvas = null
     }
 
-    const viewDomSignal = this._viewDomAbort.signal
-
     this.canvas.addEventListener(
       'mousedown',
       e => {
@@ -991,6 +1121,7 @@ export class AcTrView2d extends AcEdBaseView {
 
         selectionButton = e.button
         beginSelectionPreview(e.clientX, e.clientY)
+        if (selectionPan?.button === e.button) clearSelectionPreview()
       },
       { signal: viewDomSignal }
     )

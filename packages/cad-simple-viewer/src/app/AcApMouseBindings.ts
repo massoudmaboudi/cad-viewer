@@ -9,10 +9,19 @@ export interface AcApMouseBindings2d {
   pan: AcApMouseButton
   /** Confirm a command by clicking. */
   confirm: AcApMouseButton
+  /**
+   * In idle 2D selection, pan when the selection button moves at least 2 CSS
+   * pixels. Clicks still select and the pan button still pans. Command prompts,
+   * touch and 3D selection are unchanged. Defaults to false.
+   */
+  panOnSelectDrag?: boolean
 }
 
 /** Mouse-button assignments used in a 3D view. */
-export interface AcApMouseBindings3d extends AcApMouseBindings2d {
+export interface AcApMouseBindings3d extends Omit<
+  AcApMouseBindings2d,
+  'panOnSelectDrag'
+> {
   /** Orbit the view by dragging. */
   orbit: AcApMouseButton
 }
@@ -163,7 +172,7 @@ export function acapResolveMouseBindings(input: unknown): AcApMouseBindings {
     const actions =
       mode === '3d'
         ? ['select', 'pan', 'confirm', 'orbit']
-        : ['select', 'pan', 'confirm']
+        : ['select', 'pan', 'confirm', 'panOnSelectDrag']
     checkKeys(value, actions, `mouseBindings.${mode}`)
     for (const action of ['select', 'pan', 'confirm'] as const) {
       result[mode][action] = readButton(
@@ -178,6 +187,13 @@ export function acapResolveMouseBindings(input: unknown): AcApMouseBindings {
         defaults['3d'].orbit,
         'mouseBindings.3d.orbit'
       )
+    } else if (value.panOnSelectDrag !== undefined) {
+      if (typeof value.panOnSelectDrag !== 'boolean') {
+        throw new AcApMouseBindingError(
+          'Invalid panOnSelectDrag at mouseBindings.2d'
+        )
+      }
+      result['2d'].panOnSelectDrag = value.panOnSelectDrag
     }
   }
 

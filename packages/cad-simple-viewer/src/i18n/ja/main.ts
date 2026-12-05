@@ -140,6 +140,7 @@ export default {
     mode3d: '3D オービット モード',
     select: '選択 / 点を指定',
     pan: '画面移動',
+    panOnSelectDrag: '選択ボタンのドラッグで画面移動',
     orbit: 'オービット',
     confirm: 'コマンドを確定',
     button: 'マウス ボタン',

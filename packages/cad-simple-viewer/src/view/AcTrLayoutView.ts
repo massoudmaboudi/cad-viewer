@@ -180,15 +180,33 @@ export class AcTrLayoutView extends AcTrBaseView {
     controls.update()
   }
 
+  /** Whether mouse panning is enabled for this layout. */
+  get panEnabled(): boolean {
+    return this._cameraControls.enablePan
+  }
+  set panEnabled(enabled: boolean) {
+    this._cameraControls.enablePan = enabled
+  }
+
   /**
    * Selects the OrbitControls action before a mouse pointer-down reaches it.
    *
    * @param event - Mouse or pen pointer-down event.
+   * @param selectionDragPan - Allow an idle 2D selection drag to pan.
    */
-  configureMouseDown(event: MouseEvent): void {
+  configureMouseDown(event: MouseEvent, selectionDragPan = false): void {
     const mode = this._freeOrbitEnabled ? '3d' : '2d'
     const bindings = AcApSettingManager.instance.get('mouseBindings')
     let action = acapResolveMouseNavigation(bindings, mode, event)
+    if (
+      !action &&
+      selectionDragPan &&
+      mode === '2d' &&
+      this._mode === AcEdViewMode.SELECTION &&
+      acapMatchesMouseSelection(bindings, mode, event)
+    ) {
+      action = 'pan'
+    }
     if (
       !action &&
       this._mode === AcEdViewMode.PAN &&

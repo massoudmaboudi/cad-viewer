@@ -1,8 +1,8 @@
+import { acapResolveMouseBindings } from '../src/app/AcApMouseBindings'
 import {
   AcApSettingManager,
   migrateStoredSettings
 } from '../src/app/AcApSettingManager'
-import { acapResolveMouseBindings } from '../src/app/AcApMouseBindings'
 
 function installLocalStorageMock() {
   const store = new Map<string, string>()
@@ -119,7 +119,7 @@ describe('AcApSettingManager layers', () => {
 
   it('persists mouse bindings and restores them on a new session', () => {
     const bindings = acapResolveMouseBindings({
-      '2d': { pan: 'right' }
+      '2d': { pan: 'right', panOnSelectDrag: true }
     })
     AcApSettingManager.instance.set('mouseBindings', bindings)
 

@@ -139,6 +139,7 @@ export default {
     mode3d: '3D orbit mode',
     select: 'Select / pick',
     pan: 'Pan',
+    panOnSelectDrag: 'Pan when dragging the selection button',
     orbit: 'Orbit',
     confirm: 'Confirm command',
     button: 'Mouse button',
