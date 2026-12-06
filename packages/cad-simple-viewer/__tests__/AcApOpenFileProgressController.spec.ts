@@ -90,6 +90,132 @@ describe('AcApOpenFileProgressController', () => {
     progress.setPointerEventsBlocked.mockClear()
   })
 
+  it('reports actual visibility changes with their open operation', async () => {
+    const database = {}
+    const onVisibility = jest.fn()
+    controller.setOnVisibilityChanged(onVisibility)
+    controller.reset(database)
+    await controller.beginOpen(database)
+    expect(onVisibility).toHaveBeenLastCalledWith({
+      database,
+      operationId: 1,
+      visible: true,
+      transition: 'shown'
+    })
+
+    controller.handle({
+      database,
+      percentage: 100,
+      stage: 'CONVERSION',
+      subStage: 'END',
+      subStageStatus: 'END'
+    })
+    controller.handle({
+      database,
+      percentage: 100,
+      stage: 'FETCH_FILE',
+      subStageStatus: 'END'
+    })
+    expect(onVisibility).toHaveBeenCalledTimes(2)
+    expect(onVisibility).toHaveBeenLastCalledWith({
+      database,
+      operationId: 1,
+      visible: false,
+      transition: 'hidden'
+    })
+  })
+
+  it('associates a continuous overlay with the next open and reports errors as hidden, not ready', async () => {
+    const first = {}
+    const second = {}
+    const onVisibility = jest.fn()
+    controller.setOnVisibilityChanged(onVisibility)
+    controller.reset(first)
+    await controller.beginOpen(first)
+    controller.reset(second)
+    await controller.beginOpen(second)
+    expect(onVisibility).toHaveBeenLastCalledWith({
+      database: second,
+      operationId: 2,
+      visible: true,
+      transition: 'continued'
+    })
+
+    controller.handle({
+      database: first,
+      percentage: 100,
+      stage: 'FETCH_FILE',
+      subStageStatus: 'ERROR'
+    })
+    expect(onVisibility).toHaveBeenCalledTimes(2)
+
+    controller.handle({
+      database: second,
+      percentage: 100,
+      stage: 'FETCH_FILE',
+      subStageStatus: 'ERROR'
+    })
+    expect(onVisibility).toHaveBeenLastCalledWith({
+      database: second,
+      operationId: 2,
+      visible: false,
+      transition: 'hidden'
+    })
+    expect(onVisibility).toHaveBeenCalledTimes(3)
+  })
+
+  it('hides the progressive overlay at conversion end without a scene-idle wait', async () => {
+    const database = {}
+    const onVisibility = jest.fn()
+    controller.setOnVisibilityChanged(onVisibility)
+    controller.setSceneBusyGate(() => true)
+    controller.setSeeThroughOverlay(true)
+    controller.reset(database)
+    await controller.beginOpen(database)
+    controller.handle({
+      database,
+      percentage: 100,
+      stage: 'CONVERSION',
+      subStage: 'END',
+      subStageStatus: 'END'
+    })
+    expect(onVisibility).toHaveBeenLastCalledWith({
+      database,
+      operationId: 1,
+      visible: false,
+      transition: 'hidden'
+    })
+  })
+
+  it('reports hiding only after the non-progressive scene gate clears', async () => {
+    jest.useFakeTimers()
+    try {
+      const database = {}
+      let busy = true
+      const onVisibility = jest.fn()
+      controller.setOnVisibilityChanged(onVisibility)
+      controller.setSceneBusyGate(() => busy)
+      controller.reset(database)
+      await controller.beginOpen(database)
+      controller.handle({
+        database,
+        percentage: 100,
+        stage: 'CONVERSION',
+        subStage: 'END',
+        subStageStatus: 'END'
+      })
+      jest.advanceTimersByTime(200)
+      expect(onVisibility).toHaveBeenCalledTimes(1)
+      busy = false
+      jest.advanceTimersByTime(100)
+      expect(onVisibility).toHaveBeenLastCalledWith(
+        expect.objectContaining({ visible: false, transition: 'hidden' })
+      )
+    } finally {
+      jest.useRealTimers()
+    }
+  })
+
   it('emits normalized monotonic open-file progress', () => {
     const database = {}
 

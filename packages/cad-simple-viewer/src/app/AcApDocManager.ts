@@ -182,7 +182,10 @@ import {
   acapUpdateOpenFileDialogOptions
 } from './AcApOpenFileDialog.js'
 import { AcApOpenFileProfiler } from './AcApOpenFileProfiler.js'
-import { AcApOpenFileProgressController } from './AcApOpenFileProgressController.js'
+import {
+  type AcApOpenFileOverlayVisibilityEventArgs,
+  AcApOpenFileProgressController
+} from './AcApOpenFileProgressController.js'
 import { acapInstallRolloverTipsSync } from './AcApRolloverTips.js'
 import {
   checkWebworkerReadiness,
@@ -297,6 +300,15 @@ export interface AcDbDocumentEventArgs {
   doc: AcApDocument
   /** The access mode used for the document open lifecycle */
   mode: AcEdOpenMode
+}
+
+/**
+ * A database read that will proceed to layout setup. Recovered partial content
+ * does not imply a successful open.
+ */
+export interface AcApDocumentReadEventArgs extends AcDbDocumentEventArgs {
+  /** Whether layout setup will use content recovered from a failed read. */
+  recoveredPartialContent: boolean
 }
 
 /**
@@ -643,6 +655,15 @@ export class AcApDocManager {
     documentToBeOpened: new AcCmEventManager<AcDbDocumentEventArgs>(),
     /** Fired when a new document is created */
     documentCreated: new AcCmEventManager<AcDbDocumentEventArgs>(),
+    /** Fired after a successful or recovered read, before post-read layout setup. */
+    documentRead: new AcCmEventManager<AcApDocumentReadEventArgs>(),
+    /**
+     * Fired when the open overlay's displayed state changes, or an already
+     * visible overlay continues into another open. Hiding does not imply success
+     * or that deferred scene resources have finished loading.
+     */
+    openFileOverlayVisibilityChanged:
+      new AcCmEventManager<AcApOpenFileOverlayVisibilityEventArgs>(),
     /** Fired when a document becomes active */
     documentActivated: new AcCmEventManager<AcDbDocumentEventArgs>(),
     /** Fired before a document is activated */
@@ -785,6 +806,13 @@ export class AcApDocManager {
       return view.isProcessingEntities
     })
     this._openFileProgress.setOnHidden(() => this.onOpenProgressHidden())
+    this._openFileProgress.setOnVisibilityChanged(args => {
+      try {
+        this.events.openFileOverlayVisibilityChanged.dispatch(args)
+      } catch (error) {
+        log.error('[AcApDocManager] Open overlay listener failed:', error)
+      }
+    })
     this._busyIndicator = new AcApBusyIndicator(busyHost)
     acapBindCommandServices({
       showMessage: (message, type, msgKey) =>
@@ -795,8 +823,8 @@ export class AcApDocManager {
         this.withBusyIndicator(work, message)
     })
 
-    this.events.documentToBeOpened.addEventListener(() => {
-      this._openFileProgress.reset()
+    this.events.documentToBeOpened.addEventListener(({ doc }) => {
+      this._openFileProgress.reset(doc.database)
     })
     this.bindOpenProgress(doc)
     this.events.documentCreated.dispatch({
@@ -2721,6 +2749,15 @@ export class AcApDocManager {
       session.doc.destroy()
       const doc = session.doc
       const db = doc.database
+      try {
+        this.events.documentRead.dispatch({
+          doc,
+          mode: this.getDocumentEventMode(options),
+          recoveredPartialContent
+        })
+      } catch (error) {
+        log.error('[AcApDocManager] Document read listener failed:', error)
+      }
       // Heal layout→BTR links before `$TILEMODE` sync / tab snapshot so paper
       // layouts with an empty blockTableRecordId (R14 LibreDWG) are visible and
       // selectable. setActiveLayout heals again (idempotent) before activate.

@@ -9,6 +9,23 @@ import { AcApProgress } from './AcApProgress.js'
 import { isOpenFileProgressComplete } from './openFileProgress.js'
 
 /**
+ * An open progress overlay transition, not an indication of scene readiness.
+ */
+export interface AcApOpenFileOverlayVisibilityEventArgs {
+  /** Database associated with the current open. */
+  database: AcDbProgressdEventArgs['database']
+  /** Monotonically increasing identifier for this controller's open. */
+  operationId: number
+  /** Whether the overlay is currently displayed. */
+  visible: boolean
+  /**
+   * `continued` associates an already-visible overlay with a new open without
+   * implying an intervening hide/show transition.
+   */
+  transition: 'shown' | 'hidden' | 'continued'
+}
+
+/**
  * Manages the open-file progress overlay and normalized progress events.
  *
  * Listens to database open progress callbacks (wired by {@link AcApDocManager}),
@@ -33,6 +50,12 @@ export class AcApOpenFileProgressController {
   private _peak = 0
   private _stage?: AcDbProgressdEventArgs['stage']
   private _overlayVisible = false
+  private _database?: AcDbProgressdEventArgs['database']
+  private _guardDatabase = false
+  private _operationId = 0
+  private _onVisibilityChanged?: (
+    event: AcApOpenFileOverlayVisibilityEventArgs
+  ) => void
   private _lastMessage = ''
   private _seeThrough = false
   /**
@@ -107,16 +130,33 @@ export class AcApOpenFileProgressController {
   }
 
   /**
+   * Called for visible/hidden transitions and when a visible overlay is
+   * retained for a subsequent open.
+   */
+  setOnVisibilityChanged(
+    callback:
+      | ((event: AcApOpenFileOverlayVisibilityEventArgs) => void)
+      | undefined
+  ): void {
+    this._onVisibilityChanged = callback
+  }
+
+  /**
    * Resets tracked progress for a new open operation.
    */
-  reset(): void {
+  reset(database?: AcDbProgressdEventArgs['database']): void {
     this.clearHoldPoll()
     this._peak = 0
     this._stage = undefined
-    this._overlayVisible = false
     this._lastMessage = ''
     this._conversionEnded = false
     this._holdIdleStreak = 0
+    this._database = database
+    this._guardDatabase = database != null
+    this._operationId++
+    if (this._overlayVisible && database) {
+      this.notifyVisibility('continued')
+    }
   }
 
   /**
@@ -140,6 +180,12 @@ export class AcApOpenFileProgressController {
    * @returns Normalized progress payload (monotonic percentage)
    */
   handle(data: AcDbProgressdEventArgs): AcDbProgressdEventArgs {
+    if (this._guardDatabase && data.database !== this._database) {
+      return data
+    }
+    if (!this._guardDatabase) {
+      this._database = data.database
+    }
     if (
       data.stage === 'CONVERSION' &&
       data.subStage === 'END' &&
@@ -205,10 +251,7 @@ export class AcApOpenFileProgressController {
   }
 
   private showOverlayWithMessage(data: AcDbProgressdEventArgs): void {
-    if (!this._overlayVisible) {
-      this._progress.show()
-      this._overlayVisible = true
-    }
+    this.showOverlay()
 
     const message = this.resolveMessage(data)
     if (message != null && message !== this._lastMessage) {
@@ -218,10 +261,7 @@ export class AcApOpenFileProgressController {
   }
 
   private holdUntilSceneIdle(): void {
-    if (!this._overlayVisible) {
-      this._progress.show()
-      this._overlayVisible = true
-    }
+    this.showOverlay()
     this._progress.setOverlayColor(
       AcApOpenFileProgressController.OVERLAY_SEE_THROUGH
     )
@@ -268,6 +308,7 @@ export class AcApOpenFileProgressController {
   private hideAndReset(): void {
     this.clearHoldPoll()
     this._progress.hide()
+    const wasVisible = this._overlayVisible
     this._overlayVisible = false
     this._lastMessage = ''
     this._holdIdleStreak = 0
@@ -275,6 +316,30 @@ export class AcApOpenFileProgressController {
     // FETCH_FILE END after openUri still counts as complete and does not
     // re-show the spinner. Full {@link reset} runs on the next document open.
     this._onHidden?.()
+    if (wasVisible) {
+      this.notifyVisibility('hidden')
+    }
+  }
+
+  private showOverlay(): void {
+    if (!this._overlayVisible) {
+      this._progress.show()
+      this._overlayVisible = true
+      this.notifyVisibility('shown')
+    }
+  }
+
+  private notifyVisibility(
+    transition: AcApOpenFileOverlayVisibilityEventArgs['transition']
+  ): void {
+    if (this._database) {
+      this._onVisibilityChanged?.({
+        database: this._database,
+        operationId: this._operationId,
+        visible: this._overlayVisible,
+        transition
+      })
+    }
   }
 
   private clearHoldPoll(): void {
