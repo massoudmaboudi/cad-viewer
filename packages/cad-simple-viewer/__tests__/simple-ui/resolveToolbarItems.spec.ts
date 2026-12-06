@@ -673,7 +673,25 @@ describe('default toolbar items', () => {
       'locale-ja'
     ])
     expect(locale?.childIcon).toBeUndefined()
+    expect(locale?.selectedChildId).toBeUndefined()
     expect(locale?.icon).toContain('>中<')
+  })
+
+  it('allows a single-locale picker', () => {
+    const items = acuiCreateDefaultToolbarItems({
+      getTheme: () => 'light',
+      setTheme: () => undefined,
+      getLocale: () => 'en',
+      setLocale: () => undefined,
+      getPlacement: () => 'right',
+      setPlacement: () => undefined,
+      localeChoices: ['en']
+    })
+    const settings = items.find(item => item.id === 'settings')
+    const locale = settings?.children?.find(child => child.id === 'locale')
+
+    expect(locale?.children?.map(child => child.id)).toEqual(['locale-en'])
+    expect(locale?.selectedChildId).toBe('locale-en')
   })
 })
 

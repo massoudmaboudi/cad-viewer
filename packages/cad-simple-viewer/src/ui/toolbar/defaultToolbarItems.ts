@@ -14,6 +14,10 @@ import {
   type AcApUiRibbonItem
 } from '../AcApUiRegistry.js'
 import {
+  ACUI_TOOLBAR_LOCALES,
+  acuiValidateLocaleChoices
+} from '../acuiLocaleChoices.js'
+import {
   ICON_ANNOTATION,
   ICON_ANNOTATION_HIDE,
   ICON_ANNOTATION_SHOW,
@@ -110,8 +114,6 @@ function acuiCreateToolbarPlacementItem(
   }
 }
 
-const TOOLBAR_LOCALES: AcApLocale[] = ['en', 'zh', 'ja', 'ko', 'cs', 'tr', 'ar']
-
 const LOCALE_BADGES: Record<AcApLocale, string> = {
   en: 'EN',
   zh: '中',
@@ -146,14 +148,9 @@ function acuiCreateToolbarLocaleItem(
   context?: AcUiDefaultToolbarContext
 ): AcUiToolbarItem {
   const current = context?.getLocale() ?? 'en'
-  const choices = context?.localeChoices ?? TOOLBAR_LOCALES
-  if (
-    choices.length === 0 ||
-    new Set(choices).size !== choices.length ||
-    choices.some(locale => !TOOLBAR_LOCALES.includes(locale))
-  ) {
-    throw new Error('Locale choices must contain distinct supported locales')
-  }
+  const choices = context?.localeChoices
+    ? acuiValidateLocaleChoices(context.localeChoices)
+    : ACUI_TOOLBAR_LOCALES
   const currentIsOffered = choices.includes(current)
   return {
     id: 'locale',
@@ -164,7 +161,7 @@ function acuiCreateToolbarLocaleItem(
     requiresDocument: false,
     childrenUi: 'toolbar',
     childIcon: currentIsOffered ? 'selected' : undefined,
-    selectedChildId: `locale-${current}`,
+    selectedChildId: currentIsOffered ? `locale-${current}` : undefined,
     children: choices.map(locale => ({
       id: `locale-${locale}`,
       label: LOCALE_LABELS[locale],
