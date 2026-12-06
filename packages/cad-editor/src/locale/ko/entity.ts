@@ -48,6 +48,7 @@ export default {
     PolygonMesh: '폴리곤 메쉬',
     ProxyEntity: '프록시 객체',
     Solid: '솔리드',
+    Surface: '표면',
     UnknownEntity: '알 수 없는 객체',
     Viewport: '뷰포트',
     Wipeout: '와이프아웃'

@@ -48,6 +48,7 @@ export default {
     PolygonMesh: 'Çokgen Mesh',
     ProxyEntity: 'Proxy Varlık',
     Solid: 'Katı',
+    Surface: 'Yüzey',
     UnknownEntity: 'Bilinmeyen Varlık',
     Viewport: 'Görünüm Penceresi',
     Wipeout: 'Silme'

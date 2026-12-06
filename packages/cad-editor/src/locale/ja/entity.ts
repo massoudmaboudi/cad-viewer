@@ -48,6 +48,7 @@ export default {
     PolygonMesh: 'ポリゴン メッシュ',
     ProxyEntity: 'プロキシ図形',
     Solid: '塗り潰し',
+    Surface: 'サーフェス',
     UnknownEntity: '不明な図形',
     Viewport: 'ビューポート',
     Wipeout: 'ワイプアウト'

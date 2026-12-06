@@ -48,6 +48,7 @@ export default {
     PolygonMesh: 'Polygon Mesh',
     ProxyEntity: 'Proxy Entity',
     Solid: 'Solid',
+    Surface: 'Surface',
     UnknownEntity: 'Unknown Entity',
     Viewport: 'Viewport',
     Wipeout: 'Wipeout'

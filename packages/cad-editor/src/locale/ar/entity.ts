@@ -44,6 +44,7 @@ export default {
 
     Shape: 'شكل',
     Solid: 'مسطح مصمت',
+    Surface: 'سطح',
 
     Spline: 'منحنى Spline',
     Table: 'جدول',

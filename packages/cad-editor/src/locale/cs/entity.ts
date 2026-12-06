@@ -48,6 +48,7 @@ export default {
     PolygonMesh: 'Polygonová síť',
     ProxyEntity: 'Proxy entita',
     Solid: 'Těleso',
+    Surface: 'Plocha',
     UnknownEntity: 'Neznámá entita',
     Viewport: 'Výřez',
     Wipeout: 'Maskování'

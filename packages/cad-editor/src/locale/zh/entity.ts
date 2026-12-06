@@ -48,6 +48,7 @@ export default {
     PolygonMesh: '多边形网格',
     ProxyEntity: '代理实体',
     Solid: '实体',
+    Surface: '曲面',
     UnknownEntity: '未知实体',
     Viewport: '视口',
     Wipeout: '擦除'
