@@ -748,7 +748,9 @@ export class AcTrView2d extends AcEdBaseView {
     const onCanvasPointerDown = (event: PointerEvent) => {
       onProgressiveInput()
       this.focusViewerForShortcuts()
-      if (event.pointerType !== 'touch') {
+      if (event.pointerType === 'touch') {
+        this._layoutViewManager?.activeLayoutView?.configureTouchDown()
+      } else {
         this._layoutViewManager?.activeLayoutView?.configureMouseDown(event)
       }
     }

@@ -33,6 +33,14 @@ export type AcExHtmlHostMeasureMode =
   | 'area'
   | 'coordinate'
 
+/** Independent touch gestures used by the 3D orbit view. */
+export interface AcExHtmlHostTouchNavigation3d {
+  /** One-finger navigation. */
+  oneFinger: 'rotate' | 'pan'
+  /** Two-finger pinch with either panning or rotation. */
+  twoFinger: 'dolly-pan' | 'dolly-rotate'
+}
+
 /** Interactive markup tools provided by the HTML viewer. */
 export type AcExHtmlHostMarkupMode =
   | 'cloud'
@@ -105,6 +113,7 @@ export type AcExHtmlHostCommand =
   | { type: 'set-all-layers'; visible: boolean }
   | { type: 'zoom-layer'; name: string }
   | { type: 'set-layout'; id: string }
+  | ({ type: 'set-touch-navigation-3d' } & AcExHtmlHostTouchNavigation3d)
   | { type: 'measure-mode'; mode: AcExHtmlHostMeasureMode }
   | { type: 'measure-panel'; open: boolean }
   | { type: 'measure-visible'; visible: boolean }
@@ -228,6 +237,8 @@ export interface AcExHtmlHostState {
   } | null
   history: { canUndo: boolean; canRedo: boolean; canErase: boolean }
   settings: {
+    /** Runtime-only 3D touch mapping; 2D touch behavior is unchanged. */
+    touchNavigation3d: AcExHtmlHostTouchNavigation3d
     theme: 'dark' | 'light'
     locale: AcExHtmlLocale
     simulatedMouse: boolean

@@ -21,6 +21,11 @@ export type {
   AcApMouseBindings,
   AcApMouseButton
 } from './app/AcApMouseBindings.js'
+export {
+  acapDefaultTouchNavigation3d,
+  acapResolveTouchNavigation3d
+} from './app/AcApTouchNavigation.js'
+export type { AcApTouchNavigation3d } from './app/AcApTouchNavigation.js'
 export { AcApI18n } from './i18n/AcApI18n.js'
 export { acapRegisterHtmlViewerControlsI18n } from './i18n/acapRegisterHtmlViewerControlsI18n.js'
 export { AcUiDialog } from './ui/AcUiDialog.js'

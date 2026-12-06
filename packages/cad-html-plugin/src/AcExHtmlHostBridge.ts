@@ -247,6 +247,11 @@ function isCommand(value: unknown): value is AcExHtmlHostCommand {
       return isText(value.name)
     case 'set-layout':
       return isText(value.id)
+    case 'set-touch-navigation-3d':
+      return (
+        (value.oneFinger === 'rotate' || value.oneFinger === 'pan') &&
+        (value.twoFinger === 'dolly-pan' || value.twoFinger === 'dolly-rotate')
+      )
     case 'measure-mode':
       return [
         'distance',

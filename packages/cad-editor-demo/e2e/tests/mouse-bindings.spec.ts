@@ -1,11 +1,15 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import type { AcApDocManager } from '@mlightcad/cad-simple-viewer'
+import type {
+  AcApDocManager,
+  AcApSettingManager
+} from '@mlightcad/cad-simple-viewer'
 import type { AcDbLine } from '@mlightcad/data-model'
 import { expect, type Page, test } from '@playwright/test'
 
 import { uploadFixture } from '../helpers/fileUpload'
+import { dispatchTouchGesture } from '../helpers/touchGestures'
 
 const fixture = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -246,6 +250,96 @@ test('default navigation keeps wheel zoom and does not confirm an orbit drag', a
   await expect
     .poll(() => viewerState(page).then(state => state.active))
     .toBe(false)
+})
+
+test('switches 3D touch gestures at runtime and preserves 2D touch pan', async ({
+  page
+}) => {
+  const box = await page
+    .locator('.ml-cad-container canvas')
+    .first()
+    .boundingBox()
+  if (!box) throw new Error('Canvas bounding box is unavailable')
+  const x = box.x + box.width * 0.6
+  const y = box.y + box.height * 0.6
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    await cdp.send('Emulation.setTouchEmulationEnabled', {
+      enabled: true,
+      maxTouchPoints: 2
+    })
+    const before2d = await viewerState(page)
+    await dispatchTouchGesture(
+      cdp,
+      [{ x, y, id: 1 }],
+      [{ x: x + 60, y: y + 25, id: 1 }]
+    )
+    await expect
+      .poll(() => viewerState(page).then(state => state.target))
+      .not.toEqual(before2d.target)
+
+    await page.locator('.ml-orbit-mode-button').click()
+    const beforeDefault = await viewerState(page)
+    await dispatchTouchGesture(
+      cdp,
+      [{ x, y, id: 1 }],
+      [{ x: x + 80, y: y + 35, id: 1 }]
+    )
+    await expect
+      .poll(() => viewerState(page).then(state => state.direction))
+      .not.toEqual(beforeDefault.direction)
+
+    const settingsUrl =
+      '/@fs' +
+      path.resolve(
+        path.dirname(fileURLToPath(import.meta.url)),
+        '../../../cad-simple-viewer/src/app/AcApSettingManager.ts'
+      )
+    await page.evaluate(async url => {
+      const { AcApSettingManager: settings } = (await import(url)) as {
+        AcApSettingManager: typeof AcApSettingManager
+      }
+      settings.instance.set(
+        'touchNavigation3d',
+        { oneFinger: 'pan', twoFinger: 'dolly-rotate' },
+        { persist: false }
+      )
+    }, settingsUrl)
+    const beforePan = await viewerState(page)
+    await dispatchTouchGesture(
+      cdp,
+      [{ x, y, id: 1 }],
+      [{ x: x + 60, y: y + 25, id: 1 }]
+    )
+    await expect
+      .poll(() => viewerState(page).then(state => state.target))
+      .not.toEqual(beforePan.target)
+    const afterPan = await viewerState(page)
+    afterPan.direction.forEach((value, index) =>
+      expect(value).toBeCloseTo(beforePan.direction[index], 8)
+    )
+
+    const beforeTwo = await viewerState(page)
+    await dispatchTouchGesture(
+      cdp,
+      [
+        { x: x - 40, y, id: 1 },
+        { x: x + 40, y, id: 2 }
+      ],
+      [
+        { x: x - 75, y: y + 45, id: 1 },
+        { x: x + 75, y: y + 45, id: 2 }
+      ]
+    )
+    await expect
+      .poll(() => viewerState(page).then(state => state.direction))
+      .not.toEqual(beforeTwo.direction)
+    await expect
+      .poll(() => viewerState(page).then(state => state.zoom))
+      .not.toBe(beforeTwo.zoom)
+  } finally {
+    await cdp.detach()
+  }
 })
 
 test('mouse bindings are editable in the Options dialog', async ({ page }) => {

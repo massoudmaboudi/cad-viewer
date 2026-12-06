@@ -201,6 +201,42 @@ describe('AcTrLayoutView.mode', () => {
     })
   })
 
+  it('updates 3D touch gestures without changing 2D navigation', () => {
+    const { view, controls } = createBareLayoutView()
+    const settings = AcApSettingManager.instance
+    settings.set(
+      'touchNavigation3d',
+      { oneFinger: 'pan', twoFinger: 'dolly-rotate' },
+      { persist: false }
+    )
+    try {
+      view.mode = AcEdViewMode.SELECTION
+      view.configureTouchDown()
+      expect(controls.touches).toEqual({
+        ONE: THREE.TOUCH.PAN,
+        TWO: THREE.TOUCH.DOLLY_PAN
+      })
+      view.setFreeOrbitEnabled(true)
+      view.configureTouchDown()
+      expect(controls.touches).toEqual({
+        ONE: THREE.TOUCH.PAN,
+        TWO: THREE.TOUCH.DOLLY_ROTATE
+      })
+      settings.set(
+        'touchNavigation3d',
+        { oneFinger: 'rotate', twoFinger: 'dolly-pan' },
+        { persist: false }
+      )
+      view.configureTouchDown()
+      expect(controls.touches).toEqual({
+        ONE: THREE.TOUCH.ROTATE,
+        TWO: THREE.TOUCH.DOLLY_PAN
+      })
+    } finally {
+      settings.clearSessionOverride('touchNavigation3d')
+    }
+  })
+
   it('applies custom navigation buttons while preserving modifier behavior', () => {
     const { view, controls } = createBareLayoutView()
     const settings = AcApSettingManager.instance

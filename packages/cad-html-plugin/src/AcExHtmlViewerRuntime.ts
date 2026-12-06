@@ -146,11 +146,13 @@ import {
 } from './AcExHtmlShortCutSelection.js'
 import { setupAcExHtmlShortCutToolbar } from './AcExHtmlShortCutToolbar.js'
 import {
+  acapDefaultTouchNavigation3d,
   acapMatchesMouseConfirm,
   acapMatchesMouseSelection,
   type AcApMouseBindings,
   acapRegisterHtmlViewerControlsI18n,
   acapResolveMouseNavigation,
+  type AcApTouchNavigation3d,
   AcApViewCubeCompassController,
   AcApViewCubeCompassOverlay,
   type AcApViewCubeOrientation,
@@ -962,6 +964,7 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
     log.warn('Unable to load HTML viewer mouse bindings', error)
     statusEl.textContent = i18n.t('mouseBindings.storageError')
   })
+  let touchNavigation3d = acapDefaultTouchNavigation3d()
 
   const initialLayout =
     snapshot.layouts.find(l => l.btrId === snapshot.activeLayoutBtrId) ??
@@ -1055,10 +1058,7 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
   orbitControls.zoomSpeed = 5
   orbitControls.zoomToCursor = true
   orbitControls.mouseButtons = acexHtmlMouseButtons(mouseBindings, '3d', true)
-  orbitControls.touches = {
-    ONE: THREE.TOUCH.ROTATE,
-    TWO: THREE.TOUCH.DOLLY_PAN
-  }
+  setOrbitTouchNavigation3d(orbitControls, touchNavigation3d)
 
   const modelLayout = snapshot.layouts.find(item => item.isModelSpace)
   const hasPaperViewports = snapshotHasPaperViewports(snapshot.layouts)
@@ -2270,10 +2270,7 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
       '3d',
       idlePan
     )
-    orbitControls.touches = {
-      ONE: THREE.TOUCH.ROTATE,
-      TWO: THREE.TOUCH.DOLLY_PAN
-    }
+    setOrbitTouchNavigation3d(orbitControls, touchNavigation3d)
     sessionDrawStyleRef.current?.refresh()
     navToolsRef.current?.syncButtons()
   }
@@ -2650,10 +2647,7 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
       '3d',
       selectionPans
     )
-    orbitControls.touches = {
-      ONE: THREE.TOUCH.ROTATE,
-      TWO: THREE.TOUCH.DOLLY_PAN
-    }
+    setOrbitTouchNavigation3d(orbitControls, touchNavigation3d)
     orbitControls.addEventListener('change', onOrbitControlsChange)
     orbitControls.update()
   }
@@ -3919,6 +3913,7 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
       canErase: markup?.hasSelection === true || measure?.hasSelection === true
     },
     settings: {
+      touchNavigation3d: { ...touchNavigation3d },
       theme: toolbarHandlers.getTheme(),
       locale: i18n.locale,
       simulatedMouse: acexIsSimulatedMouseEnabled(),
@@ -4465,6 +4460,19 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
           )
         }
         await switchLayoutAsync(command.id, true)
+        break
+      case 'set-touch-navigation-3d':
+        if (!enable3DNavigation) {
+          throw new AcExHtmlHostBridgeError(
+            'unsupported',
+            '3D navigation was not exported'
+          )
+        }
+        touchNavigation3d = {
+          oneFinger: command.oneFinger,
+          twoFinger: command.twoFinger
+        }
+        setLeftPanForTools()
         break
       case 'measure-mode':
         requireReviewReady()
@@ -5197,6 +5205,19 @@ function createLineObject(
   const object = new THREE.LineSegments(geometry, material)
   applyBatchPose(object, batch)
   return object
+}
+
+function setOrbitTouchNavigation3d(
+  controls: OrbitControls,
+  navigation: AcApTouchNavigation3d
+): void {
+  controls.touches = {
+    ONE: navigation.oneFinger === 'pan' ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE,
+    TWO:
+      navigation.twoFinger === 'dolly-rotate'
+        ? THREE.TOUCH.DOLLY_ROTATE
+        : THREE.TOUCH.DOLLY_PAN
+  }
 }
 
 /** Creates the 2D controls using the active CAD mouse assignments. */

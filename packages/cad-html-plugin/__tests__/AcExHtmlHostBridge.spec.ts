@@ -42,6 +42,7 @@ function state(): AcExHtmlHostState {
     markup: null,
     history: { canUndo: false, canRedo: false, canErase: false },
     settings: {
+      touchNavigation3d: { oneFinger: 'rotate', twoFinger: 'dolly-pan' },
       theme: 'dark',
       locale: 'en',
       simulatedMouse: true,
@@ -276,6 +277,38 @@ describe('HTML host bridge', () => {
         callbacks.push(callback)
         return callbacks.length
       }
+    })
+
+    it('accepts supported 3D touch mappings and rejects invalid gestures', async () => {
+      send(
+        command({
+          type: 'set-touch-navigation-3d',
+          oneFinger: 'swipe',
+          twoFinger: 'dolly-pan'
+        })
+      )
+      expect(execute).not.toHaveBeenCalled()
+      expect(post).toHaveBeenCalledWith(
+        expect.objectContaining({
+          type: 'result',
+          ok: false,
+          error: expect.objectContaining({ code: 'invalid-command' })
+        }),
+        'https://trusted.example'
+      )
+      post.mockClear()
+      const valid = {
+        type: 'set-touch-navigation-3d',
+        oneFinger: 'pan',
+        twoFinger: 'dolly-rotate'
+      }
+      send(command(valid))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(execute).toHaveBeenCalledWith(valid)
+      expect(post).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'result', ok: true }),
+        'https://trusted.example'
+      )
     })
     const orbitCamera = {
       type: 'set-camera',

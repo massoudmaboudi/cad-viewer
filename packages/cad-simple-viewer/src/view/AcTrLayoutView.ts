@@ -160,10 +160,6 @@ export class AcTrLayoutView extends AcTrBaseView {
       controls.mouseButtons = this._freeOrbitEnabled
         ? { MIDDLE: THREE.MOUSE.PAN, RIGHT: THREE.MOUSE.ROTATE }
         : { MIDDLE: THREE.MOUSE.PAN }
-      controls.touches = {
-        ONE: this._freeOrbitEnabled ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN,
-        TWO: THREE.TOUCH.DOLLY_PAN
-      }
     } else {
       controls.mouseButtons = this._freeOrbitEnabled
         ? {
@@ -172,12 +168,29 @@ export class AcTrLayoutView extends AcTrBaseView {
             RIGHT: THREE.MOUSE.ROTATE
           }
         : { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.PAN }
-      controls.touches = {
-        ONE: this._freeOrbitEnabled ? THREE.TOUCH.ROTATE : THREE.TOUCH.PAN,
+    }
+    this.configureTouchDown()
+    controls.update()
+  }
+
+  /** Applies current touch settings before a gesture reaches OrbitControls. */
+  configureTouchDown(): void {
+    if (!this._freeOrbitEnabled) {
+      this._cameraControls.touches = {
+        ONE: THREE.TOUCH.PAN,
         TWO: THREE.TOUCH.DOLLY_PAN
       }
+      return
     }
-    controls.update()
+    const navigation = AcApSettingManager.instance.get('touchNavigation3d')
+    this._cameraControls.touches = {
+      ONE:
+        navigation.oneFinger === 'pan' ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE,
+      TWO:
+        navigation.twoFinger === 'dolly-rotate'
+          ? THREE.TOUCH.DOLLY_ROTATE
+          : THREE.TOUCH.DOLLY_PAN
+    }
   }
 
   /**

@@ -21,6 +21,7 @@ import {
   acexHtmlProtectEncodedSnapshot,
   type AcExHtmlSnapshot
 } from '../../../cad-html-core/lib/index.js'
+import { dispatchTouchGesture } from '../helpers/touchGestures'
 
 declare global {
   interface Window {
@@ -923,6 +924,95 @@ test('sets and reports the 3D orbit camera through the host bridge', async ({
   expect(success(await command(page, { type: 'get-state' })).camera).toEqual(
     updated.camera
   )
+})
+
+test('applies host-configured 3D touch gestures without changing 2D touch pan', async ({
+  page
+}) => {
+  await openHost(page, 'orbit.html', true)
+  const viewer = page.frameLocator('#viewer')
+  const canvas = viewer.locator('#mlcad-canvas-host canvas')
+  const box = await canvas.boundingBox()
+  if (!box) throw new Error('Canvas bounds unavailable')
+  const x = box.x + box.width / 2
+  const y = box.y + box.height / 2
+  const cube = viewer.locator('.ml-viewcube-compass__cube')
+  const projection = () =>
+    cube.evaluate(element =>
+      [...element.querySelectorAll('[data-part]')]
+        .map(part => part.getAttribute('points'))
+        .join('|')
+    )
+  const state = async () => success(await command(page, { type: 'get-state' }))
+  const cdp = await page.context().newCDPSession(page)
+  try {
+    await cdp.send('Emulation.setTouchEmulationEnabled', {
+      enabled: true,
+      maxTouchPoints: 2
+    })
+    await viewer.locator('[data-toolbar-item-id="orbit-3d"]').click()
+    const defaultProjection = await projection()
+    await dispatchTouchGesture(
+      cdp,
+      [{ x, y, id: 1 }],
+      [{ x: x + 80, y: y + 30, id: 1 }]
+    )
+    await expect.poll(projection).not.toBe(defaultProjection)
+
+    const configured = success(
+      await command(page, {
+        type: 'set-touch-navigation-3d',
+        oneFinger: 'pan',
+        twoFinger: 'dolly-rotate'
+      })
+    )
+    expect(configured.settings.touchNavigation3d).toEqual({
+      oneFinger: 'pan',
+      twoFinger: 'dolly-rotate'
+    })
+    const beforePan = await state()
+    const beforePanProjection = await projection()
+    await dispatchTouchGesture(
+      cdp,
+      [{ x, y, id: 1 }],
+      [{ x: x + 60, y: y + 25, id: 1 }]
+    )
+    await expect
+      .poll(async () => (await state()).camera.centerX)
+      .not.toBe(beforePan.camera.centerX)
+    expect(await projection()).toBe(beforePanProjection)
+
+    const beforeTwo = await state()
+    const beforeTwoProjection = await projection()
+    await dispatchTouchGesture(
+      cdp,
+      [
+        { x: x - 40, y, id: 1 },
+        { x: x + 40, y, id: 2 }
+      ],
+      [
+        { x: x - 75, y: y + 45, id: 1 },
+        { x: x + 75, y: y + 45, id: 2 }
+      ]
+    )
+    await expect.poll(projection).not.toBe(beforeTwoProjection)
+    await expect
+      .poll(async () => (await state()).camera.zoom)
+      .not.toBe(beforeTwo.camera.zoom)
+
+    await viewer.locator('[data-toolbar-item-id="orbit-3d"]').click()
+    const before2d = await state()
+    await dispatchTouchGesture(
+      cdp,
+      [{ x, y, id: 1 }],
+      [{ x: x + 60, y: y + 25, id: 1 }]
+    )
+    await expect
+      .poll(async () => (await state()).camera.centerX)
+      .not.toBe(before2d.camera.centerX)
+  } finally {
+    await cdp.detach()
+  }
 })
 
 test('combines host controls with opt-in 3D navigation', async ({ page }) => {
