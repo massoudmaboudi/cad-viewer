@@ -18,7 +18,7 @@ The plugin path is designed for **lazy loading** so the export bundle is only do
 - **Self-contained HTML** — gzip/base64 snapshot + inline viewer runtime; opens offline in any modern browser
 - **Multi-file ACEX package** — generic `viewer.html` + fixed `drawing.acex.json` + per-chunk `*.acex.gz` (+ `preview.jpg` when the drawing has a thumbnail); export downloads a zip (unzip before hosting for progressive load). The shell does not hard-code a drawing-specific data path: it probes sibling `drawing.acex.json`, supports `?manifest=` / `?acex=` URLs, and can open a local package folder or a pasted manifest URL when the default file is missing
 - **Offline viewer** — select / pan / zoom (extents, window, original view), layer panel, layout switching, measurement, Design Review markup annotations, object snap (OSNAP). Select, pan, and zoom tools exit any active measurement or review drawing tool.
-- **3D navigation** — model-space orbit with the normal viewer's ViewCube and compass, plus configurable 2D / 3D mouse buttons
+- **Optional 3D navigation** — opt-in model-space orbit with the normal viewer's ViewCube and compass, plus configurable 2D / 3D mouse buttons (`enable3DNavigation`, default off)
 - **i18n** — embedded English / Chinese / Japanese / Korean / Czech / Turkish / Arabic UI; initial language follows the browser unless a language choice is stored in `localStorage`
 - **Plugin API** — implements `AcApPlugin`; register once with `registerLazyHtmlPlugin`
 - **Composable API** — build snapshots from your own pipeline or call `acexHtmlPackHtml` / `acexHtmlBuildPackage` with a pre-built snapshot
@@ -190,13 +190,19 @@ The generated HTML itself needs **no backend**; only the export step may fetch t
 
 ### 3D navigation in exported HTML
 
-The viewer opens in 2D. In model space, select **3D Orbit** or a ViewCube
-face, edge, or corner to navigate the model. The shared ViewCube also supports
-drag orbit, the compass, roll, Home, and a custom Home orientation. Use
-**Settings → Mouse bindings** to configure 2D and 3D buttons; these choices
-are stored separately from the editor's mouse settings in browser `localStorage`.
-Enabling **3D Orbit** preserves the current view angle; use the ViewCube or
-drag to change it. Returning to 2D restores the previous 2D view.
+3D navigation is **opt-in**. Pass `enable3DNavigation: true` to
+`AcApHtmlExportOptions` / the HTML exporter, check **Enable 3D navigation** in
+the `chtml` dialog Display tab, or answer **Yes** to the `-chtml` prompt. The
+default is `false` (2D-only), matching most 2D-focused exports. Existing HTML
+files without the flag stay 2D-only until regenerated.
+
+When enabled, the viewer still opens in 2D. In model space, select **3D Orbit**
+or a ViewCube face, edge, or corner to navigate the model. The shared ViewCube
+also supports drag orbit, the compass, roll, Home, and a custom Home
+orientation. Use **Settings → Mouse bindings** to configure 2D and 3D buttons;
+these choices are stored separately from the editor's mouse settings in browser
+`localStorage`. Enabling **3D Orbit** preserves the current view angle; use the
+ViewCube or drag to change it. Returning to 2D restores the previous 2D view.
 
 HTML snapshots contain no live UCS database, so the compass uses WCS. Orbit is
 unavailable in paper space; selection, measurement, and markup use the 2D view

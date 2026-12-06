@@ -310,7 +310,7 @@ async function convertOpenDatabaseToSnapshot(
     exportEmptyLayouts,
     initialView: options.initialView,
     viewerMode: options.viewerMode ?? 'measure',
-    enable3DNavigation: options.enable3DNavigation,
+    enable3DNavigation: options.enable3DNavigation === true,
     canvasAspectRatio: width / height
   })
   acexHtmlApplyBackground(snapshot, background, backgroundMode)

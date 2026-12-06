@@ -1141,6 +1141,7 @@ async function startViewer(): Promise<void> {
     releaseSnapshotOsnapCatalogs(snapshot)
     // Force ACEO re-fetch when geometry is rehydrated for a later rebuild.
     packageSession?.loadedOsnapLayouts.clear()
+    if (is3DOrbitEnabled) refreshOrbitDepthBounds()
   }
 
   const disposePaperGeometry = () => {
@@ -1676,7 +1677,9 @@ async function startViewer(): Promise<void> {
     // layout box (viewport frames + geometry), never a partially painted one.
     if (is3DOrbitEnabled) {
       fit3DOrbitView(
-        acexHtmlComputeOrbitBounds(modelRoot, viewExtentsForLayout(layout))
+        acexHtmlComputeOrbitBounds(modelRoot, viewExtentsForLayout(layout), {
+          clipToExtents: true
+        })
       )
       render()
       return
@@ -2368,7 +2371,9 @@ async function startViewer(): Promise<void> {
       orbitCamera.position.copy(camera.position)
       orbitControls.target.copy(controls.target)
       fit3DOrbitView(
-        acexHtmlComputeOrbitBounds(modelRoot, viewExtentsForLayout(layout))
+        acexHtmlComputeOrbitBounds(modelRoot, viewExtentsForLayout(layout), {
+          clipToExtents: true
+        })
       )
     }
 
@@ -2526,6 +2531,7 @@ async function startViewer(): Promise<void> {
     layerExtentsByLayout.set(layout.btrId, new Map(layerExtents))
     refreshBatchExtentCache(layout)
     layerPanel?.syncLayerZoomButtons()
+    if (is3DOrbitEnabled) refreshOrbitDepthBounds()
     render()
   }
   requestViewerTextureRepaint = () => {

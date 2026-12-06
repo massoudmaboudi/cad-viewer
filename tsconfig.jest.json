@@ -17,6 +17,9 @@
       "@mlightcad/cad-html-plugin": [
         "packages/cad-html-plugin/src/index.ts"
       ],
+      "@mlightcad/cad-html-core": [
+        "packages/cad-html-core/src/index.ts"
+      ],
       "@mlightcad/cad-script-core": [
         "packages/cad-script-core/src/index.ts"
       ],
