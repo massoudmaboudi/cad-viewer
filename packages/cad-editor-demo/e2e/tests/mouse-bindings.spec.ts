@@ -437,6 +437,33 @@ test('selection drag panning leaves command and 3D selection unchanged', async (
   expect((await viewerState(page)).target).toEqual(before3dDrag)
 })
 
+test('selection drag panning keeps Ctrl+drag box selection', async ({
+  page
+}) => {
+  const dialog = await openSettings(page)
+  await dialog
+    .getByRole('checkbox', { name: 'Pan when dragging the selection button' })
+    .check()
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click()
+  await lineMidpoint(page)
+
+  const start = await worldToClient(page, -10, -5)
+  const end = await worldToClient(page, 110, 5)
+  const beforeBox = (await viewerState(page)).target
+  // Ctrl/Cmd keeps additive window/crossing; unmodified drag pans instead.
+  await page.keyboard.down('Control')
+  await page.mouse.move(start.x, start.y)
+  await page.mouse.down()
+  await page.mouse.move(end.x, end.y, { steps: 6 })
+  await page.mouse.up()
+  await page.keyboard.up('Control')
+  await expect
+    .poll(() => viewerState(page).then(state => state.selection.length))
+    .toBe(1)
+  expect((await viewerState(page)).target).toEqual(beforeBox)
+  await expect(page.locator('.ml-jig-preview-rect')).toHaveCount(0)
+})
+
 test('selection drag panning survives mode and layout changes', async ({
   page
 }) => {

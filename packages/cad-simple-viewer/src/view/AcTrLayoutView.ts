@@ -189,6 +189,21 @@ export class AcTrLayoutView extends AcTrBaseView {
   }
 
   /**
+   * Clears temporary OrbitControls mouse-button mappings for the current
+   * pointer gesture. Call {@link restoreMouseNavigation} when the gesture ends.
+   */
+  clearMouseNavigation(): void {
+    this._cameraControls.mouseButtons = {}
+  }
+
+  /**
+   * Restores the mode's default OrbitControls mouse and touch bindings.
+   */
+  restoreMouseNavigation(): void {
+    this.updateCameraControls()
+  }
+
+  /**
    * Selects the OrbitControls action before a mouse pointer-down reaches it.
    *
    * @param event - Mouse or pen pointer-down event.

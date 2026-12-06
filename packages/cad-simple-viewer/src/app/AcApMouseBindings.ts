@@ -11,8 +11,10 @@ export interface AcApMouseBindings2d {
   confirm: AcApMouseButton
   /**
    * In idle 2D selection, pan when the selection button moves at least 2 CSS
-   * pixels. Clicks still select and the pan button still pans. Command prompts,
-   * touch and 3D selection are unchanged. Defaults to false.
+   * pixels without Shift/Ctrl/Meta. Unmodified drags replace window/crossing
+   * selection; clicks still select, modifier+drag still box-selects, and the
+   * pan button still pans. Command prompts, touch and 3D selection are
+   * unchanged. Defaults to false.
    */
   panOnSelectDrag?: boolean
 }

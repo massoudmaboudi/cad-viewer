@@ -234,6 +234,39 @@ describe('AcTrLayoutView.mode', () => {
     }
   })
 
+  it('maps the selection button to pan when selectionDragPan is requested', () => {
+    const { view, controls } = createBareLayoutView()
+    const settings = AcApSettingManager.instance
+    settings.set(
+      'mouseBindings',
+      acapResolveMouseBindings({
+        '2d': { panOnSelectDrag: true }
+      }),
+      { persist: false }
+    )
+    try {
+      view.configureMouseDown(
+        {
+          button: 0,
+          shiftKey: false,
+          ctrlKey: false,
+          metaKey: false,
+          altKey: false
+        } as MouseEvent,
+        true
+      )
+      expect(controls.mouseButtons).toEqual({ LEFT: THREE.MOUSE.PAN })
+
+      view.clearMouseNavigation()
+      expect(controls.mouseButtons).toEqual({})
+
+      view.restoreMouseNavigation()
+      expect(controls.mouseButtons).toEqual({ MIDDLE: THREE.MOUSE.PAN })
+    } finally {
+      settings.clearSessionOverride('mouseBindings')
+    }
+  })
+
   it.each([
     ['performance', [false, false, true]],
     ['balanced', [false, true, true]],

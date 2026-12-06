@@ -840,6 +840,7 @@ export class AcTrView2d extends AcEdBaseView {
           layout: AcTrLayoutView
           dragging: boolean
           cancelled: boolean
+          previousPanEnabled: boolean
           previousCursor?: AcEdCorsorType
         }
       | undefined
@@ -868,7 +869,9 @@ export class AcTrView2d extends AcEdBaseView {
 
     const releaseSelectionPan = () => {
       if (!selectionPan) return
-      selectionPan.layout.panEnabled = true
+      selectionPan.layout.panEnabled = selectionPan.previousPanEnabled
+      // Drop any temporary select→pan mapping from this gesture.
+      selectionPan.layout.restoreMouseNavigation()
       restoreSelectionPanCursor(selectionPan)
       selectionPan = undefined
     }
@@ -879,11 +882,21 @@ export class AcTrView2d extends AcEdBaseView {
       this.noteProgressiveUserInput()
       this.focusViewerForShortcuts()
       if (event.pointerType === 'touch') return
+      // A cancelled gesture may outlive a lost pointerup; drop it before arming
+      // a new one so stale pointerIds cannot interfere.
+      if (selectionPan?.cancelled) {
+        releaseSelectionPan()
+      }
 
       const layout = this._layoutViewManager?.activeLayoutView
+      // Mouse and pen share the click-vs-drag threshold; touch keeps its own
+      // box/pan gestures. Modifier+drag stays box-select (add/remove).
       const startSelectionPan =
-        event.pointerType === 'mouse' &&
+        (event.pointerType === 'mouse' || event.pointerType === 'pen') &&
         event.isPrimary &&
+        !event.shiftKey &&
+        !event.ctrlKey &&
+        !event.metaKey &&
         layout?.enabled === true &&
         layout.panEnabled &&
         !layout.freeOrbitEnabled &&
@@ -900,7 +913,8 @@ export class AcTrView2d extends AcEdBaseView {
           start: { x: event.clientX, y: event.clientY },
           layout,
           dragging: false,
-          cancelled: false
+          cancelled: false,
+          previousPanEnabled: layout.panEnabled
         }
       }
     }
@@ -923,8 +937,11 @@ export class AcTrView2d extends AcEdBaseView {
         const gesture = selectionPan
         if (!gesture || event.pointerId !== gesture.pointerId) return
         if (!canContinueSelectionPan(gesture)) {
+          // Clear the temporary mapping and restore pan for other buttons
+          // immediately so a lost pointerup cannot leave middle-button pan off.
           gesture.cancelled = true
-          gesture.layout.panEnabled = false
+          gesture.layout.clearMouseNavigation()
+          gesture.layout.panEnabled = gesture.previousPanEnabled
           restoreSelectionPanCursor(gesture)
           resetSelectionDrag()
           return
