@@ -8,6 +8,10 @@ Bu sayfa `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor` ve ilgili paket
 
 ## En son sürüm: Seçenekler, PICKBOX ve varsayılan gezinme kalitesi
 
+::: info HTML görüntüleyici ana bilgisayar yaşam döngüsü sinyalleri
+Güvenilen ana bilgisayar gömmeleri artık başlangıç, erişim kapıları, komut hazırlığı, ilk boyanan sahne ve yükleme hataları için ek `lifecycle` `postMessage` olayları alır (`@mlightcad/cad-html-core` içindeki `AcExHtmlHostLifecycleState`). `hello` geçerli yaşam döngüsünü yeniden oynatır. Sahne hazırlığı diğer düzenleri, OSNAP’i veya zaman uyumsuz dokuları beklemez. iframe’i kaplamanızın altında boyutlu tutun. Mevcut `ready` / komut trafiği değişmez. Bkz. [HTML Görüntüleyici Ana Bilgisayar Köprüsü](./html-viewer-host-bridge#lifecycle-stages).
+:::
+
 ::: info İsteğe bağlı HTML görüntüleyici ana bilgisayar köprüsü
 Dışa aktarılan çevrimdışı HTML görüntüleyiciler, üst uygulamaya gömmek için origin doğrulamalı bir `postMessage` köprüsüne katılabilir. `AcApHtmlExportOptions` / HTML dışa aktarıcısına `hostBridge: { parentOrigin }` geçirin (yalnızca kesin `http:` / `https:` origin). Tek başına dışa aktarımda seçeneği atlayın; davranış önceki gibi kalır. Ana bilgisayar başarılı bağlantıdan sonra yerleşik çevrimdışı araç çubuğunu gizlemek için `?toolbar=host` ekleyebilir. Bkz. [HTML Görüntüleyici Ana Bilgisayar Köprüsü](./html-viewer-host-bridge).
 :::

@@ -8,6 +8,10 @@ This page records public API and module-level upgrade changes for `@mlightcad/ca
 
 ## Latest: Options, PICKBOX, and default navigation quality
 
+::: info HTML viewer host lifecycle signals
+Trusted-host embeds now receive additive `lifecycle` `postMessage` events (`AcExHtmlHostLifecycleState` in `@mlightcad/cad-html-core`) for startup, access gates, command readiness, first painted scene, and load failures. `hello` replays the current lifecycle. Scene readiness does not wait for other layouts, OSNAP, or async textures — keep the iframe sized under your overlay. Existing `ready` / command traffic is unchanged. See [HTML Viewer Host Bridge](./html-viewer-host-bridge#lifecycle-stages).
+:::
+
 ::: info Opt-in HTML viewer host bridge
 Exported offline HTML viewers can opt into an origin-validated `postMessage` bridge for embedding in a parent app. Pass `hostBridge: { parentOrigin }` to `AcApHtmlExportOptions` / the HTML exporter (exact `http:` / `https:` origin only). Standalone exports omit the option and behave as before. Hosts may append `?toolbar=host` so a successful connect hides the built-in offline toolbar. See [HTML Viewer Host Bridge](./html-viewer-host-bridge).
 :::

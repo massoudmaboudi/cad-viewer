@@ -392,6 +392,19 @@ function resumeLifecycle(host: AcExHtmlHostContext | null): void {
   host?.lifecycle.update({ stage: 'started', gate: null, failure: null })
 }
 
+function isLifecycleAccessExpired(host: AcExHtmlHostContext | null): boolean {
+  const state = host?.lifecycle.getState()
+  return state?.stage === 'access-gate' && state.gate === 'expired'
+}
+
+function isAccessGateExpired(): boolean {
+  return (
+    document
+      .getElementById('mlcad-access-gate')
+      ?.classList.contains('mlcad-access-gate--expired') === true
+  )
+}
+
 /**
  * Opens a self-contained HTML that embeds progressive ACEX chunks
  * (`#mlcad-package` with `mode: "embedded"`).
@@ -474,11 +487,20 @@ async function openAcExHtmlEmbeddedPackageSession(
           pendingError = 'access.wrongPassword'
         }
       } catch {
+        // Expiry cancels the password prompt after the gate is already marked.
+        if (isLifecycleAccessExpired(host) || isAccessGateExpired()) {
+          setLifecycleGate(host, 'expired')
+          return null
+        }
         failLifecycle(host, 'startup')
         return null
       }
     }
     if (!manifest || !decryptKey) {
+      if (isLifecycleAccessExpired(host) || isAccessGateExpired()) {
+        setLifecycleGate(host, 'expired')
+        return null
+      }
       failLifecycle(host, 'startup')
       return null
     }
@@ -737,6 +759,11 @@ async function resolveSnapshotPayload(
         pendingError = 'access.wrongPassword'
       }
     } catch {
+      // Expiry cancels the password prompt after the gate is already marked.
+      if (isLifecycleAccessExpired(host) || isAccessGateExpired()) {
+        setLifecycleGate(host, 'expired')
+        return null
+      }
       failLifecycle(host, 'startup')
       return null
     }

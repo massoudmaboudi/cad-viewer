@@ -65,20 +65,23 @@ describe('AcExHtmlAccessGate', () => {
     jest.useRealTimers()
   })
 
-  it('notifies once when access expires while waiting for a password', () => {
+  it('notifies once when access expires while waiting for a password', async () => {
     jest.useFakeTimers()
     const onExpire = jest.fn()
-    void promptAcExHtmlAccessPassword(new AcExHtmlI18n('en'), {
+    const promptPromise = promptAcExHtmlAccessPassword(new AcExHtmlI18n('en'), {
       expiresAt: Date.now() + 1500,
       onExpire
     })
-    jest.advanceTimersByTime(4000)
+    const rejection = expect(promptPromise).rejects.toThrow('Access expired.')
+    await jest.advanceTimersByTimeAsync(4000)
+    await rejection
     expect(onExpire).toHaveBeenCalledTimes(1)
     expect(
       document
         .getElementById('mlcad-access-gate')
         ?.classList.contains('mlcad-access-gate--expired')
     ).toBe(true)
+    expect(document.getElementById('mlcad-access-gate')?.hidden).toBe(false)
     jest.useRealTimers()
   })
 

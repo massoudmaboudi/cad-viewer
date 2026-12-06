@@ -8,6 +8,10 @@ Tato stránka zaznamenává změny veřejného API a modulů pro `@mlightcad/cad
 
 ## Nejnovější verze: Možnosti, PICKBOX a výchozí kvalita navigace
 
+::: info Signály životního cyklu hostitelského mostu HTML prohlížeče
+Vložení u důvěryhodného hostitele nyní dostávají přídavné události `lifecycle` `postMessage` (`AcExHtmlHostLifecycleState` v `@mlightcad/cad-html-core`) pro start, přístupové brány, připravenost příkazů, první vykreslenou scénu a selhání načtení. `hello` zopakuje aktuální životní cyklus. Připravenost scény nečeká na ostatní rozvržení, OSNAP ani asynchronní textury. Nechte iframe o velikosti pod překryvem. Stávající provoz `ready` / příkazů se nemění. Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#lifecycle-stages).
+:::
+
 ::: info Volitelný hostitelský most HTML prohlížeče
 Exportované offline HTML prohlížeče mohou zapnout `postMessage` most ověřený podle originu pro vložení do nadřazené aplikace. Předáte `hostBridge: { parentOrigin }` do `AcApHtmlExportOptions` / HTML exporteru (pouze přesný `http:` / `https:` origin). Samostatný export volbu vynechá a chová se jako dřív. Hostitel může přidat `?toolbar=host`, aby se po úspěšném připojení skryl vestavěný offline panel nástrojů. Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge).
 :::

@@ -8,6 +8,10 @@ title: 'リリース別アップグレード変更履歴'
 
 ## 最新バージョン: オプション、PICKBOX、既定のナビゲーション品質
 
+::: info HTML ビューア ホストのライフサイクル シグナル
+信頼されたホストへの埋め込みは、起動、アクセス ゲート、コマンド準備完了、最初に描画されたシーン、読み込み失敗について、追加の `lifecycle` `postMessage` イベント（`@mlightcad/cad-html-core` の `AcExHtmlHostLifecycleState`）を受け取ります。`hello` は現在のライフサイクルを再送します。シーンの準備完了は他のレイアウト、OSNAP、非同期テクスチャを待ちません。iframe はオーバーレイの下でサイズを保ってください。既存の `ready` / コマンド通信は変わりません。詳細は [HTML ビューア ホストブリッジ](./html-viewer-host-bridge#lifecycle-stages) を参照してください。
+:::
+
 ::: info オプトインの HTML ビューア ホスト ブリッジ
 エクスポートしたオフライン HTML ビューアは、親アプリ埋め込み用に origin 検証付き `postMessage` ブリッジをオプトインできます。`AcApHtmlExportOptions` / HTML エクスポーターに `hostBridge: { parentOrigin }` を渡します（正確な `http:` / `https:` origin のみ）。スタンドアロン出力ではオプションを省略し、従来どおりです。ホストは `?toolbar=host` を付けると、接続成功後に組み込みオフライン ツールバーを隠せます。詳細は [HTML ビューア ホストブリッジ](./html-viewer-host-bridge) を参照してください。
 :::

@@ -68,15 +68,18 @@ export function promptAcExHtmlAccessPassword(
         }
         return
       }
-      cleanup()
+      cleanup(true)
       resolve(password)
     }
 
-    const cleanup = () => {
+    const cleanup = (hideGate: boolean) => {
       form.removeEventListener('submit', onSubmit)
       stopAcExHtmlAccessExpiryTimer()
-      gate.hidden = true
-      loading?.classList.remove('mlcad-loading--gate')
+      // Keep an expired overlay visible; only dismiss a still-open password form.
+      if (hideGate) {
+        gate.hidden = true
+        loading?.classList.remove('mlcad-loading--gate')
+      }
     }
 
     form.addEventListener('submit', onSubmit)
@@ -85,8 +88,9 @@ export function promptAcExHtmlAccessPassword(
     gate.addEventListener(
       'mlcad-access-cancel',
       () => {
-        cleanup()
-        reject(new Error('Access cancelled.'))
+        const expired = gate.classList.contains('mlcad-access-gate--expired')
+        cleanup(!expired)
+        reject(new Error(expired ? 'Access expired.' : 'Access cancelled.'))
       },
       { once: true }
     )
@@ -210,6 +214,9 @@ export function showAcExHtmlAccessExpired(
     expiryEl.textContent = ''
     expiryEl.classList.remove('mlcad-expiry-countdown')
   }
+
+  // Settle any in-flight password prompt without hiding this expired overlay.
+  gate?.dispatchEvent(new CustomEvent('mlcad-access-cancel'))
 }
 
 /**
