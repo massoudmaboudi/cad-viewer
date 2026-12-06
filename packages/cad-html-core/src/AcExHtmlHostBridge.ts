@@ -28,8 +28,8 @@ export interface AcExHtmlHostMouseBindings {
     pan: AcExHtmlHostMouseButton
     confirm: AcExHtmlHostMouseButton
     /**
-     * Drag zoom, when the viewer has that gesture.
-     * `null` means unassigned. This offline viewer rejects a button value.
+     * Drag zoom. `null` clears an assignment. Omitted keys leave the current
+     * value unchanged.
      */
     zoom?: AcExHtmlHostMouseButton | null
   }
@@ -40,8 +40,8 @@ export interface AcExHtmlHostMouseBindings {
     confirm: AcExHtmlHostMouseButton
     orbit: AcExHtmlHostMouseButton
     /**
-     * Drag zoom, when the viewer has that gesture.
-     * `null` means unassigned. This offline viewer rejects a button value.
+     * Drag zoom. `null` clears an assignment. Omitted keys leave the current
+     * value unchanged.
      */
     zoom?: AcExHtmlHostMouseButton | null
   }

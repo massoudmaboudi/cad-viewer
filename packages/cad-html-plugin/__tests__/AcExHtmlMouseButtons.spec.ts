@@ -1,7 +1,13 @@
 import { MOUSE } from 'three'
 
-import { acapDefaultMouseBindings } from '../../cad-simple-viewer/src/app/AcApMouseBindings'
-import { acexHtmlMouseButtons } from '../src/AcExHtmlMouseButtons'
+import {
+  acapDefaultMouseBindings,
+  acapResolveMouseBindings
+} from '../../cad-simple-viewer/src/app/AcApMouseBindings'
+import {
+  acexHtmlMouseButtons,
+  acexHtmlMouseButtonsForPointer
+} from '../src/AcExHtmlMouseButtons'
 
 describe('HTML mouse navigation bindings', () => {
   it('uses the configured pan button without consuming selection for tools', () => {
@@ -34,6 +40,35 @@ describe('HTML mouse navigation bindings', () => {
       LEFT: MOUSE.ROTATE,
       MIDDLE: MOUSE.PAN,
       RIGHT: MOUSE.PAN
+    })
+  })
+
+  it('maps drag zoom in 2D and 3D while keeping pan mode available', () => {
+    const bindings = acapResolveMouseBindings({
+      '2d': { zoom: 'middle' },
+      '3d': { zoom: 'middle' }
+    })
+
+    expect(acexHtmlMouseButtons(bindings, '2d', true)).toEqual({
+      LEFT: MOUSE.PAN,
+      MIDDLE: MOUSE.DOLLY
+    })
+    expect(acexHtmlMouseButtons(bindings, '3d', true)).toEqual({
+      LEFT: MOUSE.PAN,
+      MIDDLE: MOUSE.DOLLY,
+      RIGHT: MOUSE.ROTATE
+    })
+    expect(
+      acexHtmlMouseButtonsForPointer(bindings, '3d', true, {
+        button: 1,
+        shiftKey: true,
+        ctrlKey: false,
+        metaKey: false
+      })
+    ).toEqual({
+      LEFT: MOUSE.PAN,
+      MIDDLE: MOUSE.PAN,
+      RIGHT: MOUSE.ROTATE
     })
   })
 })

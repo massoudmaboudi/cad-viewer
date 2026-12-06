@@ -129,7 +129,10 @@ import {
 } from './AcExHtmlMainToolbar.js'
 import { setupAcExHtmlMeasurePanel } from './AcExHtmlMeasurePanel.js'
 import { setupAcExHtmlMeasureSettings } from './AcExHtmlMeasureSettings.js'
-import { acexHtmlMouseButtons } from './AcExHtmlMouseButtons.js'
+import {
+  acexHtmlMouseButtons,
+  acexHtmlMouseButtonsForPointer
+} from './AcExHtmlMouseButtons.js'
 import {
   AcExHtmlMouseSettings,
   acexHtmlReadMouseBindings,
@@ -1106,6 +1109,21 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
   orbitControls.zoomToCursor = true
   orbitControls.mouseButtons = acexHtmlMouseButtons(mouseBindings, '3d', true)
   setOrbitTouchNavigation3d(orbitControls, touchNavigation3d)
+  // Capture phase: remap shared zoom/pan before OrbitControls sees Shift+pan.
+  renderer.domElement.addEventListener(
+    'pointerdown',
+    event => {
+      if (!is3DOrbitEnabled || event.pointerType === 'touch') return
+      const selectionPans = navToolsRef.current?.isPanEnabled() ?? true
+      orbitControls.mouseButtons = acexHtmlMouseButtonsForPointer(
+        mouseBindings,
+        '3d',
+        selectionPans,
+        event
+      )
+    },
+    true
+  )
 
   const modelLayout = snapshot.layouts.find(item => item.isModelSpace)
   const hasPaperViewports = snapshotHasPaperViewports(snapshot.layouts)

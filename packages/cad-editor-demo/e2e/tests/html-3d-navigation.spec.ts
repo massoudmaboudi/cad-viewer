@@ -366,7 +366,7 @@ for (const setting of ['default', 'disabled', 'legacy'] as const) {
     )
     await expect(page.locator('.ml-viewcube-compass')).toHaveCount(0)
     const mouseSettings = await openMouseSettings(page)
-    await expect(mouseSettings.locator('[data-mode="2d"]')).toHaveCount(3)
+    await expect(mouseSettings.locator('[data-mode="2d"]')).toHaveCount(4)
     await expect(mouseSettings.locator('[data-mode="3d"]')).toHaveCount(0)
     await mouseSettings
       .getByRole('button', { name: 'Cancel', exact: true })
@@ -841,6 +841,51 @@ test('distinguishes a shared pan drag from confirmation and hides 2D overlays in
   await expect(overlays).toBeHidden()
   await page.locator('[data-toolbar-item-id="orbit-3d"]').click()
   await expect(overlays.locator('.mlcad-measure-badge').first()).toBeVisible()
+})
+
+test('applies drag zoom in exported 2D and 3D views', async ({ page }) => {
+  await openExport(page)
+  const dialog = await openMouseSettings(page)
+  for (const mode of ['2d', '3d']) {
+    await dialog
+      .locator(`[data-mode="${mode}"][data-action="zoom"] select`)
+      .selectOption('middle')
+  }
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  const before2d = await canvasPixels(page)
+  await dragCanvas(page, 'middle', 0, -80)
+  await expect
+    .poll(async () => {
+      const pixels = await canvasPixels(page)
+      return pixels.maxX - pixels.minX
+    })
+    .toBeGreaterThan(before2d.maxX - before2d.minX)
+
+  await page.locator('[data-toolbar-item-id="pan"]').click()
+  const beforePan = await canvasPixels(page)
+  await dragCanvas(page, 'left', 60, 30)
+  const afterPan = await canvasPixels(page)
+  expect(afterPan.hash).not.toBe(beforePan.hash)
+  expect(afterPan.maxX - afterPan.minX).toBeCloseTo(
+    beforePan.maxX - beforePan.minX,
+    -1
+  )
+
+  await page.locator('[data-toolbar-item-id="orbit-3d"]').click()
+  const orientation = await cubeProjection(page)
+  const before3d = await canvasPixels(page)
+  await dragCanvas(page, 'middle', 0, 80)
+  await expect
+    .poll(async () => {
+      const pixels = await canvasPixels(page)
+      return pixels.maxX - pixels.minX
+    })
+    .toBeLessThan(before3d.maxX - before3d.minX)
+  expect(await cubeProjection(page)).toBe(orientation)
+  await dragCanvas(page, 'right', 80, 30)
+  await expect.poll(() => cubeProjection(page)).not.toBe(orientation)
 })
 
 test('persists and applies remapped pan, orbit and selection buttons', async ({

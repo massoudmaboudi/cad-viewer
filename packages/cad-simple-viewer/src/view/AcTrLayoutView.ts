@@ -239,7 +239,11 @@ export class AcTrLayoutView extends AcTrBaseView {
 
     const swapped = event.ctrlKey || event.metaKey || event.shiftKey
     const controlAction =
-      (action === 'pan') !== swapped ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE
+      action === 'zoom'
+        ? THREE.MOUSE.DOLLY
+        : (action === 'pan') !== swapped
+          ? THREE.MOUSE.PAN
+          : THREE.MOUSE.ROTATE
     switch (event.button) {
       case 0:
         controls.mouseButtons.LEFT = controlAction

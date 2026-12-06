@@ -595,7 +595,9 @@
     if (mouse?.['2d'] && mouse?.['3d']) {
       const d2 = mouse['2d']
       const d3 = mouse['3d']
-      mouseReadout.textContent = `2d select=${d2.select} pan=${d2.pan} confirm=${d2.confirm} · 3d select=${d3.select} pan=${d3.pan} confirm=${d3.confirm} orbit=${d3.orbit}`
+      const zoom2 = d2.zoom == null ? 'none' : d2.zoom
+      const zoom3 = d3.zoom == null ? 'none' : d3.zoom
+      mouseReadout.textContent = `2d select=${d2.select} pan=${d2.pan} zoom=${zoom2} confirm=${d2.confirm} · 3d select=${d3.select} pan=${d3.pan} zoom=${zoom3} confirm=${d3.confirm} orbit=${d3.orbit}`
     } else {
       mouseReadout.textContent = '—'
     }
@@ -1112,6 +1114,32 @@
         type: 'set-mouse-bindings',
         bindings: {
           '2d': { select: 'right', pan: 'left', confirm: 'middle' }
+        },
+        persist
+      })
+    })
+  document
+    .getElementById('mouse-bindings-drag-zoom')
+    .addEventListener('click', () => {
+      const persist = document.getElementById('mouse-bindings-persist').checked
+      sendCommand({
+        type: 'set-mouse-bindings',
+        bindings: {
+          '2d': { zoom: 'middle' },
+          '3d': { zoom: 'middle' }
+        },
+        persist
+      })
+    })
+  document
+    .getElementById('mouse-bindings-clear-zoom')
+    .addEventListener('click', () => {
+      const persist = document.getElementById('mouse-bindings-persist').checked
+      sendCommand({
+        type: 'set-mouse-bindings',
+        bindings: {
+          '2d': { zoom: null },
+          '3d': { zoom: null }
         },
         persist
       })

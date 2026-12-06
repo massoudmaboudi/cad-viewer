@@ -174,8 +174,8 @@ describe('HTML host bridge', () => {
       '2d': { select: 'left', pan: 'middle', confirm: 'right' },
       '3d': { select: 'left', pan: 'middle', confirm: 'right', orbit: 'other' }
     },
-    { '2d': { zoom: null } },
-    { '2d': { pan: 'left', extra: true } }
+    { '2d': { pan: 'left', extra: true } },
+    { '2d': { zoom: 'side' } }
   ])('rejects invalid host mouse bindings %#', async bindings => {
     send(command({ type: 'set-mouse-bindings', bindings }))
     await new Promise(resolve => setTimeout(resolve, 0))
@@ -244,36 +244,28 @@ describe('HTML host bridge', () => {
     ).toBeUndefined()
   })
 
-  it('rejects a drag-zoom button this viewer cannot apply', async () => {
-    send(
-      command({
-        type: 'set-mouse-bindings',
-        bindings: {
-          '2d': {
-            select: 'left',
-            pan: 'middle',
-            confirm: 'right',
-            zoom: 'middle'
-          },
-          '3d': {
-            select: 'left',
-            pan: 'middle',
-            confirm: 'right',
-            orbit: 'right'
-          }
+  it('accepts a drag-zoom button shared with pan', async () => {
+    const operation = {
+      type: 'set-mouse-bindings',
+      bindings: {
+        '2d': {
+          select: 'left',
+          pan: 'middle',
+          confirm: 'right',
+          zoom: 'middle'
+        },
+        '3d': {
+          select: 'left',
+          pan: 'middle',
+          confirm: 'right',
+          orbit: 'right',
+          zoom: 'middle'
         }
-      })
-    )
+      }
+    }
+    send(command(operation))
     await new Promise(resolve => setTimeout(resolve, 0))
-    expect(execute).not.toHaveBeenCalled()
-    expect(post).toHaveBeenCalledWith(
-      expect.objectContaining({
-        type: 'result',
-        ok: false,
-        error: expect.objectContaining({ code: 'invalid-command' })
-      }),
-      'https://trusted.example'
-    )
+    expect(execute).toHaveBeenCalledWith(operation)
   })
 
   it('rejects an invalid mouse-binding persistence option', async () => {

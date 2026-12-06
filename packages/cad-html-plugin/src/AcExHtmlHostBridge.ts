@@ -139,9 +139,8 @@ function isFiniteNumber(value: unknown): value is number {
 /**
  * Normalizes host mouse bindings for the offline HTML viewer.
  *
- * Drag-zoom is not a gesture here. `zoom: null` means unassigned and is
- * dropped so it is not written to storage, where the loader would treat the
- * unknown key as corrupt and fall back to defaults. A zoom button is rejected.
+ * `zoom: null` clears drag-zoom. A zoom button is accepted when it does not
+ * conflict with select or orbit (sharing pan is allowed).
  *
  * @param value - Host `set-mouse-bindings` payload.
  * @param current - Bindings merged under omitted actions; defaults apply when omitted.
@@ -197,22 +196,24 @@ function acexHtmlNormalizeHostMouseBindingsUpdate(
     if (!isRecord(bindings)) return undefined
     const actions: readonly string[] =
       mode === '2d'
-        ? ['select', 'pan', 'confirm']
-        : ['select', 'pan', 'confirm', 'orbit']
-    if (
-      Object.keys(bindings).some(
-        key => !actions.includes(key) && key !== 'zoom'
-      )
-    ) {
+        ? ['select', 'pan', 'confirm', 'zoom']
+        : ['select', 'pan', 'confirm', 'orbit', 'zoom']
+    if (Object.keys(bindings).some(key => !actions.includes(key))) {
       return undefined
     }
-    if ('zoom' in bindings && bindings.zoom !== null) return undefined
     if (mode === '2d') {
       const partial: NonNullable<AcExHtmlHostMouseBindingsUpdate['2d']> = {}
       for (const action of ['select', 'pan', 'confirm'] as const) {
         if (!Object.prototype.hasOwnProperty.call(bindings, action)) continue
         if (!isHostMouseButton(bindings[action])) return undefined
         partial[action] = bindings[action]
+        hasAction = true
+      }
+      if (Object.prototype.hasOwnProperty.call(bindings, 'zoom')) {
+        if (bindings.zoom !== null && !isHostMouseButton(bindings.zoom)) {
+          return undefined
+        }
+        partial.zoom = bindings.zoom as 'left' | 'middle' | 'right' | null
         hasAction = true
       }
       if (Object.keys(partial).length > 0) normalized['2d'] = partial
@@ -222,6 +223,13 @@ function acexHtmlNormalizeHostMouseBindingsUpdate(
         if (!Object.prototype.hasOwnProperty.call(bindings, action)) continue
         if (!isHostMouseButton(bindings[action])) return undefined
         partial[action] = bindings[action]
+        hasAction = true
+      }
+      if (Object.prototype.hasOwnProperty.call(bindings, 'zoom')) {
+        if (bindings.zoom !== null && !isHostMouseButton(bindings.zoom)) {
+          return undefined
+        }
+        partial.zoom = bindings.zoom as 'left' | 'middle' | 'right' | null
         hasAction = true
       }
       if (Object.keys(partial).length > 0) normalized['3d'] = partial
