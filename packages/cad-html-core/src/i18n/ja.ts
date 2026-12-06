@@ -10,6 +10,8 @@ export const acexHtmlJaMessages = {
     pan: '画面移動',
     orbit3D: '3D回転',
     view2D: '2D表示',
+    viewCubeCompassHide: '3Dナビを非表示',
+    viewCubeCompassShow: '3Dナビを表示',
     zoom: 'ズーム',
     zoomExtents: '範囲',
     zoomSmartExtents: 'スマート',

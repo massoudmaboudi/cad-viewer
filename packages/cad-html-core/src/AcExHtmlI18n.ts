@@ -46,6 +46,8 @@ export type AcExHtmlMessageKey =
   | 'toolbar.pan'
   | 'toolbar.orbit3D'
   | 'toolbar.view2D'
+  | 'toolbar.viewCubeCompassHide'
+  | 'toolbar.viewCubeCompassShow'
   | 'toolbar.mouseBindings'
   | 'mouseBindings.hint'
   | 'mouseBindings.hint2D'
@@ -282,6 +284,8 @@ const BASE_MESSAGES: Record<'en' | 'zh' | 'cs' | 'tr', AcExMessageTree> = {
       pan: 'Pan',
       orbit3D: '3D Orbit',
       view2D: '2D View',
+      viewCubeCompassHide: 'Hide 3D navigation',
+      viewCubeCompassShow: 'Show 3D navigation',
       zoom: 'Zoom',
       zoomExtents: 'Extents',
       zoomSmartExtents: 'Smart',
@@ -560,6 +564,8 @@ const BASE_MESSAGES: Record<'en' | 'zh' | 'cs' | 'tr', AcExMessageTree> = {
       pan: '平移',
       orbit3D: '三维旋转',
       view2D: '二维视图',
+      viewCubeCompassHide: '隐藏三维导航',
+      viewCubeCompassShow: '显示三维导航',
       zoom: '缩放',
       zoomExtents: '范围',
       zoomSmartExtents: '智能',
@@ -827,6 +833,8 @@ const BASE_MESSAGES: Record<'en' | 'zh' | 'cs' | 'tr', AcExMessageTree> = {
       pan: 'Posun',
       orbit3D: '3D orbitální režim',
       view2D: '2D pohled',
+      viewCubeCompassHide: 'Skrýt 3D navigaci',
+      viewCubeCompassShow: 'Zobrazit 3D navigaci',
       zoom: 'Přiblížení',
       zoomExtents: 'Rozsah',
       zoomSmartExtents: 'Chytrý',
@@ -1105,6 +1113,8 @@ const BASE_MESSAGES: Record<'en' | 'zh' | 'cs' | 'tr', AcExMessageTree> = {
       pan: 'Kaydır',
       orbit3D: '3B yörünge',
       view2D: '2B görünüm',
+      viewCubeCompassHide: '3B gezinmeyi gizle',
+      viewCubeCompassShow: '3B gezinmeyi göster',
       zoom: 'Yakınlaştır',
       zoomExtents: 'Sınırlar',
       zoomSmartExtents: 'Akıllı',
@@ -1387,6 +1397,8 @@ const AR_MESSAGES: AcExMessageTree = {
     pan: 'تحريك',
     orbit3D: 'مدار ثلاثي الأبعاد',
     view2D: 'عرض ثنائي الأبعاد',
+    viewCubeCompassHide: 'إخفاء التنقل ثلاثي الأبعاد',
+    viewCubeCompassShow: 'إظهار التنقل ثلاثي الأبعاد',
     zoom: 'تكبير/تصغير',
     zoomExtents: 'ملاءمة',
     zoomSmartExtents: 'ذكية',

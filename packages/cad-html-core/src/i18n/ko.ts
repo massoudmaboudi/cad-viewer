@@ -10,6 +10,8 @@ export const acexHtmlKoMessages = {
     pan: '초점이동',
     orbit3D: '3D 궤도',
     view2D: '2D 보기',
+    viewCubeCompassHide: '3D 탐색 숨기기',
+    viewCubeCompassShow: '3D 탐색 표시',
     zoom: '줌',
     zoomExtents: '범위',
     zoomSmartExtents: '스마트',

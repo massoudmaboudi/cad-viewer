@@ -108,6 +108,44 @@ describe('AcExHtmlMainToolbar readiness', () => {
     expect(handlers.openMouseBindings).toHaveBeenCalledTimes(1)
   })
 
+  it('exposes ViewCube show/hide in settings only when 3D navigation is on', () => {
+    const handlers = fakeHandlers()
+    handlers.toggleViewCubeCompass = jest.fn()
+    handlers.isViewCubeCompassVisible = () => true
+
+    const without3d = acexHtmlCreateMainToolbarItems({
+      host: document.createElement('div'),
+      i18n: fakeI18n(),
+      viewerMode: 'view',
+      exportLayouts: false,
+      layouts: [],
+      getActiveLayoutBtrId: () => '1',
+      handlers
+    })
+    expect(
+      without3d
+        .find(item => item.id === 'settings')
+        ?.children?.find(item => item.id === 'viewcube-compass')
+    ).toBeUndefined()
+
+    const with3d = acexHtmlCreateMainToolbarItems({
+      host: document.createElement('div'),
+      i18n: fakeI18n(),
+      viewerMode: 'view',
+      enable3DNavigation: true,
+      exportLayouts: false,
+      layouts: [],
+      getActiveLayoutBtrId: () => '1',
+      handlers
+    })
+    const viewCube = with3d
+      .find(item => item.id === 'settings')
+      ?.children?.find(item => item.id === 'viewcube-compass')
+    expect(viewCube).toBeDefined()
+    viewCube?.toggle?.on.action?.()
+    expect(handlers.toggleViewCubeCompass).toHaveBeenCalledTimes(1)
+  })
+
   it('disables measure and annotation until geometry and OSNAP are ready', () => {
     const readiness = { geometry: false, osnap: false }
     const items = acexHtmlCreateMainToolbarItems({

@@ -102,6 +102,10 @@ export interface AcExHtmlMainToolbarHandlers {
   switchBackground: () => void
   /** Configure mouse-button assignments. */
   openMouseBindings: () => void
+  /** Show / hide the ViewCube compass (only when 3D navigation is exported). */
+  toggleViewCubeCompass?: () => void
+  /** Whether the ViewCube compass is currently shown. */
+  isViewCubeCompassVisible?: () => boolean
   /** Toggle ortho tracking (measure settings). */
   toggleOrtho?: () => void
   /** Whether ortho tracking is on. */
@@ -346,6 +350,31 @@ function createSimulatedMouseItem(): AcUiToolbarItem {
       off: {
         label: 'toolbar.simulatedMouseOff',
         icon: AcExHtmlIcons.simulatedMouse,
+        action: toggle
+      }
+    }
+  }
+}
+
+function createViewCubeCompassItem(
+  handlers: AcExHtmlMainToolbarHandlers
+): AcUiToolbarItem {
+  const toggle = () => {
+    handlers.toggleViewCubeCompass?.()
+  }
+  return {
+    id: 'viewcube-compass',
+    requiresDocument: false,
+    toggle: {
+      getValue: () => handlers.isViewCubeCompassVisible?.() !== false,
+      on: {
+        label: 'toolbar.viewCubeCompassHide',
+        icon: AcExHtmlIcons.viewCubeCompass,
+        action: toggle
+      },
+      off: {
+        label: 'toolbar.viewCubeCompassShow',
+        icon: AcExHtmlIcons.viewCubeCompass,
         action: toggle
       }
     }
@@ -673,9 +702,13 @@ function createAnnotationItem(
 function createSettingsItem(
   i18n: AcExHtmlI18n,
   handlers: AcExHtmlMainToolbarHandlers,
-  viewerMode: AcExHtmlViewerMode
+  viewerMode: AcExHtmlViewerMode,
+  enable3DNavigation: boolean
 ): AcUiToolbarItem {
   const children: AcUiToolbarItem[] = [createSimulatedMouseItem()]
+  if (enable3DNavigation) {
+    children.push(createViewCubeCompassItem(handlers))
+  }
   const snap = viewerMode === 'measure' ? createSnapItem(handlers) : null
   if (snap) children.push(snap)
   children.push(
@@ -808,7 +841,14 @@ export function acexHtmlCreateMainToolbarItems(
     items.push(createLayoutItem(options))
   }
 
-  items.push(createSettingsItem(i18n, handlers, viewerMode))
+  items.push(
+    createSettingsItem(
+      i18n,
+      handlers,
+      viewerMode,
+      options.enable3DNavigation === true
+    )
+  )
   return items
 }
 

@@ -322,6 +322,12 @@ export const ICON_MOUSE_BINDINGS =
   '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 20 20" fill="none"><path stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" d="M5.5 8c0-2.6 2-4.75 4.5-4.75S14.5 5.4 14.5 8v5.25c0 2.5-2 4.5-4.5 4.5s-4.5-2-4.5-4.5V8Z"/><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M10 3.25V9"/><path stroke="currentColor" stroke-width="1.5" stroke-linecap="round" d="M5.5 9h9"/><rect x="9.15" y="5.15" width="1.7" height="2.7" rx="0.85" fill="currentColor"/></svg>'
 
 /**
+ * ViewCube / compass toggle for HTML 3D navigation (ring + cube + north tick).
+ */
+export const ICON_VIEW_CUBE_COMPASS =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.2" stroke="currentColor" stroke-width="1.4" opacity="0.5"/><rect x="8" y="8" width="8" height="8" rx="0.7" stroke="currentColor" stroke-width="1.4"/><rect x="9.6" y="9.6" width="4.8" height="4.8" rx="0.4" stroke="currentColor" stroke-width="1" opacity="0.7"/><path d="M12 2.6 L10.4 5.4 H13.6 Z" fill="currentColor"/><path d="M12 5.8 V7.4" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>'
+
+/**
  * Simulated-mouse touch pick toggle: crosshair above a touch contact so the
  * fingertip does not obscure the sample point.
  */

@@ -256,6 +256,7 @@ function wireStatusBarVisibility(el: HTMLElement): void {
 }
 
 const ACEX_HTML_THEME_STORAGE_KEY = 'mlcad-html-theme'
+const ACEX_HTML_VIEWCUBE_STORAGE_KEY = 'mlcad-html-viewcube-compass'
 
 type AcExHtmlTheme = 'dark' | 'light'
 
@@ -267,6 +268,25 @@ function loadStoredTheme(): AcExHtmlTheme {
     /* private mode */
   }
   return 'dark'
+}
+
+function loadStoredViewCubeVisible(): boolean {
+  try {
+    const raw = localStorage.getItem(ACEX_HTML_VIEWCUBE_STORAGE_KEY)
+    if (raw === '0' || raw === 'false') return false
+    if (raw === '1' || raw === 'true') return true
+  } catch {
+    /* private mode */
+  }
+  return true
+}
+
+function storeViewCubeVisible(visible: boolean): void {
+  try {
+    localStorage.setItem(ACEX_HTML_VIEWCUBE_STORAGE_KEY, visible ? '1' : '0')
+  } catch {
+    /* private mode */
+  }
 }
 
 function applyHtmlTheme(theme: AcExHtmlTheme): void {
@@ -2486,8 +2506,13 @@ async function startViewer(): Promise<void> {
     updateCameraZoomUniform()
   }
 
+  let isViewCubeCompassVisible = loadStoredViewCubeVisible()
+
   if (enable3DNavigation) {
-    viewCubeOverlay = new AcApViewCubeCompassOverlay(canvasHost)
+    // Mount on #mlcad-root so the widget can stack above measure/markup
+    // overlays (canvas-host has no z-index and would trap child stacking).
+    viewCubeOverlay = new AcApViewCubeCompassOverlay(root)
+    viewCubeOverlay.element.style.zIndex = '6'
     viewCube = new AcApViewCubeCompassController(viewCubeOverlay, {
       getViewOrientation: getOrbitOrientation,
       setViewOrientation: (orientation, options) => {
@@ -2498,18 +2523,16 @@ async function startViewer(): Promise<void> {
       },
       isModelSpace: () => layout.isModelSpace,
       isFreeOrbitEnabled: () => is3DOrbitEnabled,
-      isCompassEnabled: () => readiness.geometry,
+      isCompassEnabled: () => readiness.geometry && isViewCubeCompassVisible,
       getWidth: () => getCanvasSize().width,
       getTop: () => {
         const shortcut = root.querySelector<HTMLElement>(
           '.ml-ui-shortcut-toolbar-shell'
         )
         const bar = shortcut?.getBoundingClientRect()
+        const rootTop = root.getBoundingClientRect().top
         return bar && bar.width > 0
-          ? Math.max(
-              12,
-              bar.bottom - canvasHost.getBoundingClientRect().top + 8
-            )
+          ? Math.max(12, bar.bottom - rootTop + 8)
           : 12
       },
       getCanvas: () => renderer.domElement,
@@ -2805,6 +2828,13 @@ async function startViewer(): Promise<void> {
         enable3DNavigation
       )
     },
+    toggleViewCubeCompass: () => {
+      if (!enable3DNavigation) return
+      isViewCubeCompassVisible = !isViewCubeCompassVisible
+      storeViewCubeVisible(isViewCubeCompassVisible)
+      viewCube?.sync()
+    },
+    isViewCubeCompassVisible: () => isViewCubeCompassVisible,
     setNavMode: mode => {
       if (is3DOrbitEnabled && mode !== 'pan') toggle3DOrbit()
       navToolsRef.current?.setMode(mode)

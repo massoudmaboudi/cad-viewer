@@ -413,6 +413,13 @@ test('exports the normal ViewCube and navigates a 3D model', async ({
   await expect(menu).toContainText('World')
   await menu.getByRole('menuitem', { name: 'World' }).click()
 
+  await page.locator('[data-toolbar-item-id="settings"]').click()
+  await page.locator('[data-toolbar-item-id="viewcube-compass"]').click()
+  await expect(cube).toBeHidden()
+  await page.locator('[data-toolbar-item-id="viewcube-compass"]').click()
+  await expect(cube).toBeVisible()
+  await page.locator('[data-toolbar-item-id="settings"]').click()
+
   const before = await canvasPixels(page)
   expect(before.colored).toBeGreaterThan(1000)
   await page.locator('[data-toolbar-item-id="orbit-3d"]').click()
