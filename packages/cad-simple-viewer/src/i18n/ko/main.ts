@@ -5,6 +5,8 @@ export const acapMouseBindingLabels = {
   mode3d: '3D 궤도 모드',
   select: '선택 / 점 지정',
   pan: '초점이동',
+  zoom: '드래그 줌',
+  none: '없음',
   orbit: '궤도 회전',
   confirm: '명령 확인',
   button: '마우스 버튼',
@@ -12,6 +14,8 @@ export const acapMouseBindingLabels = {
   middle: '가운데 버튼',
   right: '오른쪽 버튼',
   hint: '마우스 휠은 항상 줌에 사용됩니다. 클릭하면 확인하고 드래그하면 초점이동 또는 궤도 회전합니다.',
+  zoomHint:
+    '드래그 줌과 초점이동에 같은 버튼을 지정하면 드래그할 때 초점이동 대신 줌이 실행됩니다.',
   conflict: '다음 동작에는 같은 마우스 버튼을 지정할 수 없습니다:',
   reset: '내장 기본값 복원',
   cancel: '취소',

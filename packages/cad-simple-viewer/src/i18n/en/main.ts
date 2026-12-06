@@ -5,6 +5,8 @@ export const acapMouseBindingLabels = {
   mode3d: '3D orbit mode',
   select: 'Select / pick',
   pan: 'Pan',
+  zoom: 'Drag zoom',
+  none: 'None',
   orbit: 'Orbit',
   confirm: 'Confirm command',
   button: 'Mouse button',
@@ -12,6 +14,8 @@ export const acapMouseBindingLabels = {
   middle: 'Middle button',
   right: 'Right button',
   hint: 'The mouse wheel always zooms. Click confirms; drag pans or orbits.',
+  zoomHint:
+    'When drag zoom and pan share a button, dragging zooms instead of panning.',
   conflict: 'These actions cannot use the same mouse button:',
   reset: 'Restore built-in defaults',
   cancel: 'Cancel',

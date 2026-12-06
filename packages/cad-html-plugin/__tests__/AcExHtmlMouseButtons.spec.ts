@@ -1,6 +1,9 @@
 import { MOUSE } from 'three'
 
-import { acapDefaultMouseBindings } from '../../cad-simple-viewer/src/app/AcApMouseBindings'
+import {
+  acapDefaultMouseBindings,
+  acapResolveMouseBindings
+} from '../../cad-simple-viewer/src/app/AcApMouseBindings'
 import { acexHtmlMouseButtons } from '../src/AcExHtmlMouseButtons'
 
 describe('HTML mouse navigation bindings', () => {
@@ -34,6 +37,23 @@ describe('HTML mouse navigation bindings', () => {
       LEFT: MOUSE.ROTATE,
       MIDDLE: MOUSE.PAN,
       RIGHT: MOUSE.PAN
+    })
+  })
+
+  it('maps drag zoom in 2D and 3D while keeping pan mode available', () => {
+    const bindings = acapResolveMouseBindings({
+      '2d': { zoom: 'middle' },
+      '3d': { zoom: 'middle' }
+    })
+
+    expect(acexHtmlMouseButtons(bindings, '2d', true)).toEqual({
+      LEFT: MOUSE.PAN,
+      MIDDLE: MOUSE.DOLLY
+    })
+    expect(acexHtmlMouseButtons(bindings, '3d', true)).toEqual({
+      LEFT: MOUSE.PAN,
+      MIDDLE: MOUSE.DOLLY,
+      RIGHT: MOUSE.ROTATE
     })
   })
 })

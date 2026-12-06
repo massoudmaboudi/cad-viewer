@@ -99,6 +99,44 @@ describe('mouse bindings', () => {
     ).not.toThrow()
   })
 
+  it('optionally assigns drag zoom without changing legacy bindings', () => {
+    expect(acapResolveMouseBindings({})).toEqual(acapDefaultMouseBindings())
+    const bindings = acapResolveMouseBindings({
+      '2d': { zoom: 'middle' },
+      '3d': { zoom: 'middle' }
+    })
+
+    expect(acapResolveMouseNavigation(bindings, '2d', mouse(1))).toBe('zoom')
+    expect(
+      acapResolveMouseNavigation(bindings, '3d', mouse(1, { shiftKey: true }))
+    ).toBe('zoom')
+    expect(acapResolveMouseNavigation(bindings, '3d', mouse(2))).toBe('orbit')
+    expect(
+      acapResolveMouseNavigation(bindings, '3d', mouse(2, { shiftKey: true }))
+    ).toBe('pan')
+    expect(acapMatchesMouseSelection(bindings, '2d', mouse(0))).toBe(true)
+    expect(acapFindMouseBindingConflict(bindings)).toBeUndefined()
+    expect(
+      acapResolveMouseNavigation(
+        acapResolveMouseBindings({ '2d': { zoom: null } }),
+        '2d',
+        mouse(1)
+      )
+    ).toBe('pan')
+  })
+
+  it('rejects drag zoom assignments that conflict with select or orbit', () => {
+    expect(() => acapResolveMouseBindings({ '2d': { zoom: 'left' } })).toThrow(
+      /conflict/i
+    )
+    expect(() => acapResolveMouseBindings({ '3d': { zoom: 'right' } })).toThrow(
+      /conflict/i
+    )
+    expect(() => acapResolveMouseBindings({ '2d': { zoom: 'side' } })).toThrow(
+      /invalid/i
+    )
+  })
+
   it('rejects invalid buttons, keyboard configuration and unknown actions', () => {
     expect(() =>
       acapResolveMouseBindings({

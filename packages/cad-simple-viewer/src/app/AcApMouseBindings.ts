@@ -7,6 +7,8 @@ export interface AcApMouseBindings2d {
   select: AcApMouseButton
   /** Pan the view by dragging. */
   pan: AcApMouseButton
+  /** Zoom by dragging; when shared with pan, zoom takes precedence. */
+  zoom?: AcApMouseButton | null
   /** Confirm a command by clicking. */
   confirm: AcApMouseButton
 }
@@ -109,7 +111,8 @@ function readButton(
 
 /**
  * Finds incompatible assignments. Confirmation may share a button with pan or
- * orbit because a click and a drag are distinct interactions.
+ * orbit or zoom because a click and a drag are distinct interactions. Zoom
+ * may share the pan button and takes precedence until it is disabled.
  *
  * @param bindings - Bindings to check.
  * @returns The first conflict, if any.
@@ -125,6 +128,10 @@ export function acapFindMouseBindingConflict(
     ]
     if ('orbit' in set) {
       pairs.push(['select', 'orbit'], ['pan', 'orbit'])
+    }
+    if (set.zoom != null) {
+      pairs.push(['select', 'zoom'])
+      if ('orbit' in set) pairs.push(['orbit', 'zoom'])
     }
     for (const [first, second] of pairs) {
       const firstButton = first === 'orbit' ? bindings['3d'].orbit : set[first]
@@ -162,8 +169,8 @@ export function acapResolveMouseBindings(input: unknown): AcApMouseBindings {
     }
     const actions =
       mode === '3d'
-        ? ['select', 'pan', 'confirm', 'orbit']
-        : ['select', 'pan', 'confirm']
+        ? ['select', 'pan', 'confirm', 'orbit', 'zoom']
+        : ['select', 'pan', 'confirm', 'zoom']
     checkKeys(value, actions, `mouseBindings.${mode}`)
     for (const action of ['select', 'pan', 'confirm'] as const) {
       result[mode][action] = readButton(
@@ -171,6 +178,16 @@ export function acapResolveMouseBindings(input: unknown): AcApMouseBindings {
         defaults[mode][action],
         `mouseBindings.${mode}.${action}`
       )
+    }
+    if (value.zoom !== undefined) {
+      result[mode].zoom =
+        value.zoom === null
+          ? null
+          : readButton(
+              value.zoom,
+              defaults[mode].pan,
+              `mouseBindings.${mode}.zoom`
+            )
     }
     if (mode === '3d') {
       result['3d'].orbit = readButton(
@@ -224,7 +241,8 @@ export function acapMatchesMouseConfirm(
 
 /**
  * Resolves a mouse-down event to a navigation action, preserving OrbitControls'
- * existing Shift/Ctrl/Command pan-orbit swap.
+ * existing Shift/Ctrl/Command pan-orbit swap. Drag zoom takes precedence over
+ * pan when both are assigned to the same button.
  *
  * @param bindings - Active bindings.
  * @param mode - Active 2D or 3D mode.
@@ -235,9 +253,12 @@ export function acapResolveMouseNavigation(
   bindings: AcApMouseBindings,
   mode: AcApMouseBindingMode,
   event: MouseEventState
-): 'pan' | 'orbit' | undefined {
+): 'pan' | 'orbit' | 'zoom' | undefined {
   const set = bindings[mode]
   const swapped = event.ctrlKey || event.metaKey || event.shiftKey
+  if (set.zoom != null && BUTTONS[event.button] === set.zoom) {
+    return 'zoom'
+  }
   if (BUTTONS[event.button] === set.pan) {
     return swapped ? (mode === '3d' ? 'orbit' : undefined) : 'pan'
   }

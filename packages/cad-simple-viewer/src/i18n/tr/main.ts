@@ -5,6 +5,8 @@ export const acapMouseBindingLabels = {
   mode3d: '3B yörünge modu',
   select: 'Seç / nokta belirle',
   pan: 'Kaydır',
+  zoom: 'Sürükleyerek yakınlaştır',
+  none: 'Yok',
   orbit: 'Yörüngede döndür',
   confirm: 'Komutu onayla',
   button: 'Fare düğmesi',
@@ -12,6 +14,8 @@ export const acapMouseBindingLabels = {
   middle: 'Orta düğme',
   right: 'Sağ düğme',
   hint: 'Fare tekerleği her zaman yakınlaştırır. Tıklama onaylar; sürükleme kaydırır veya yörüngede döndürür.',
+  zoomHint:
+    'Sürükleyerek yakınlaştırma ve kaydırma aynı düğmeyi kullanırsa sürükleme kaydırma yerine yakınlaştırır.',
   conflict: 'Bu eylemler aynı fare düğmesini kullanamaz:',
   reset: 'Yerleşik varsayılanları geri yükle',
   cancel: 'İptal',

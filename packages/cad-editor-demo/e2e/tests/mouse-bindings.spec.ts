@@ -255,6 +255,69 @@ test('mouse bindings are editable in the Options dialog', async ({ page }) => {
   expect(saved.mouseBindings['2d'].pan).toBe('right')
 })
 
+test('drag zoom can replace the pan button in 2D and 3D', async ({ page }) => {
+  const dialog = await openSettings(page)
+  for (const mode of ['2d', '3d']) {
+    await dialog
+      .locator(`[data-mode="${mode}"][data-action="zoom"] select`)
+      .selectOption('middle')
+  }
+  await dialog.getByRole('button', { name: 'OK', exact: true }).click()
+  await expect(dialog).toBeHidden()
+
+  const box = await page
+    .locator('.ml-cad-container canvas')
+    .first()
+    .boundingBox()
+  if (!box) throw new Error('Canvas bounding box is unavailable')
+  const x = box.x + box.width * 0.6
+  const y = box.y + box.height * 0.6
+  const drag = async (
+    button: 'left' | 'middle' | 'right',
+    dx: number,
+    dy: number
+  ) => {
+    await page.mouse.move(x, y)
+    await page.mouse.down({ button })
+    await page.mouse.move(x + dx, y + dy, { steps: 8 })
+    await page.mouse.up({ button })
+  }
+
+  const before2d = await viewerState(page)
+  await drag('middle', 0, -80)
+  await expect
+    .poll(() => viewerState(page).then(state => state.zoom))
+    .not.toBe(before2d.zoom)
+  const after2d = await viewerState(page)
+  after2d.direction.forEach((value, index) =>
+    expect(value).toBeCloseTo(before2d.direction[index], 8)
+  )
+
+  await enterCommand(page, 'pan')
+  const beforePan = await viewerState(page)
+  await drag('left', 60, 30)
+  await expect
+    .poll(() => viewerState(page).then(state => state.target))
+    .not.toEqual(beforePan.target)
+  expect((await viewerState(page)).zoom).toBe(beforePan.zoom)
+
+  await page.locator('.ml-orbit-mode-button').click()
+  const before3d = await viewerState(page)
+  await drag('middle', 0, -80)
+  await expect
+    .poll(() => viewerState(page).then(state => state.zoom))
+    .not.toBe(before3d.zoom)
+  const after3d = await viewerState(page)
+  after3d.direction.forEach((value, index) =>
+    expect(value).toBeCloseTo(before3d.direction[index], 8)
+  )
+  const beforeOrbit = (await viewerState(page)).direction
+  await drag('right', 70, 30)
+  await expect
+    .poll(() => viewerState(page).then(state => state.direction))
+    .not.toEqual(beforeOrbit)
+})
+
 test('custom 2D bindings work for selection, point input, pan and confirmation', async ({
   page
 }) => {

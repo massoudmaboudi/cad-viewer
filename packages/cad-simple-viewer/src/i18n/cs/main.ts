@@ -5,6 +5,8 @@ export const acapMouseBindingLabels = {
   mode3d: 'Režim 3D oběžné dráhy',
   select: 'Vybrat / určit bod',
   pan: 'Posunout',
+  zoom: 'Přiblížení tažením',
+  none: 'Žádné',
   orbit: 'Otáčet pohled',
   confirm: 'Potvrdit příkaz',
   button: 'Tlačítko myši',
@@ -12,6 +14,8 @@ export const acapMouseBindingLabels = {
   middle: 'Prostřední tlačítko',
   right: 'Pravé tlačítko',
   hint: 'Kolečko myši vždy mění přiblížení. Kliknutí potvrzuje; tažení posouvá nebo otáčí pohled.',
+  zoomHint:
+    'Pokud přiblížení tažením a posun sdílejí tlačítko, tažení mění přiblížení místo posunu.',
   conflict: 'Tyto akce nemohou používat stejné tlačítko myši:',
   reset: 'Obnovit vestavěné výchozí hodnoty',
   cancel: 'Zrušit',

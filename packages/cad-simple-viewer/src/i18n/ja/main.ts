@@ -5,6 +5,8 @@ export const acapMouseBindingLabels = {
   mode3d: '3D オービット モード',
   select: '選択 / 点を指定',
   pan: '画面移動',
+  zoom: 'ドラッグ ズーム',
+  none: 'なし',
   orbit: 'オービット',
   confirm: 'コマンドを確定',
   button: 'マウス ボタン',
@@ -12,6 +14,8 @@ export const acapMouseBindingLabels = {
   middle: '中ボタン',
   right: '右ボタン',
   hint: 'マウス ホイールは常にズームに使用します。クリックで確定し、ドラッグで画面移動またはオービットします。',
+  zoomHint:
+    'ドラッグ ズームと画面移動に同じボタンを割り当てた場合、ドラッグは画面移動ではなくズームになります。',
   conflict: 'これらの操作には同じマウス ボタンを割り当てられません:',
   reset: '組み込みの既定値に戻す',
   cancel: 'キャンセル',

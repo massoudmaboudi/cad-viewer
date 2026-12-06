@@ -27,6 +27,9 @@ export function acexHtmlMouseButtons(
   if ('orbit' in active) {
     result[CONTROL_BUTTONS[active.orbit]] = MOUSE.ROTATE
   }
+  if (active.zoom != null) {
+    result[CONTROL_BUTTONS[active.zoom]] = MOUSE.DOLLY
+  }
   if (selectionPans) {
     result[CONTROL_BUTTONS[active.select]] = MOUSE.PAN
   }

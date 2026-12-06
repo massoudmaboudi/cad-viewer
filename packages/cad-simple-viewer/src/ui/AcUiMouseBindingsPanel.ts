@@ -67,7 +67,7 @@ export class AcUiMouseBindingsPanel {
 
     const hint = document.createElement('p')
     hint.className = 'ml-ui-mouse-bindings-hint'
-    hint.textContent = options.hint ?? t('hint')
+    hint.textContent = `${options.hint ?? t('hint')} ${t('zoomHint')}`
 
     this.content = document.createElement('div')
     this.content.className =
@@ -140,8 +140,8 @@ export class AcUiMouseBindingsPanel {
       section.appendChild(title)
       const actions: AcApMouseBindingAction[] =
         mode === '3d'
-          ? ['select', 'pan', 'orbit', 'confirm']
-          : ['select', 'pan', 'confirm']
+          ? ['select', 'pan', 'orbit', 'zoom', 'confirm']
+          : ['select', 'pan', 'zoom', 'confirm']
       for (const action of actions) {
         const button =
           action === 'orbit' ? this.draft['3d'].orbit : this.draft[mode][action]
@@ -154,7 +154,7 @@ export class AcUiMouseBindingsPanel {
   private createBindingRow(
     mode: AcApMouseBindingMode,
     action: AcApMouseBindingAction,
-    assignedButton: AcApMouseButton
+    assignedButton: AcApMouseButton | null | undefined
   ): HTMLElement {
     const row = document.createElement('div')
     row.className = 'ml-ui-mouse-bindings-row'
@@ -169,6 +169,13 @@ export class AcUiMouseBindingsPanel {
       'aria-label',
       `${this.modeLabel(mode)} — ${this.actionLabel(action)} — ${t('button')}`
     )
+    if (action === 'zoom') {
+      const option = document.createElement('option')
+      option.value = ''
+      option.textContent = t('none')
+      option.selected = assignedButton == null
+      button.appendChild(option)
+    }
     for (const value of BUTTONS) {
       const option = document.createElement('option')
       option.value = value
@@ -178,7 +185,9 @@ export class AcUiMouseBindingsPanel {
     }
     button.addEventListener('change', () => {
       const value = BUTTONS.find(item => item === button.value)
-      if (value) {
+      if (action === 'zoom' && button.value === '') {
+        this.draft[mode].zoom = null
+      } else if (value) {
         if (action === 'orbit') {
           this.draft['3d'].orbit = value
         } else {
