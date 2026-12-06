@@ -5,6 +5,7 @@ import {
   ACEX_HTML_HOST_BRIDGE_VERSION,
   type AcExHtmlHostCameraReport,
   type AcExHtmlHostCursor,
+  type AcExHtmlHostMouseBindings,
   type AcExHtmlHostState
 } from '@mlightcad/cad-html-core'
 
@@ -177,10 +178,20 @@ describe('HTML host bridge', () => {
   })
 
   it('rejects an invalid mouse-binding persistence option', async () => {
+    const bindings: AcExHtmlHostMouseBindings = {
+      '2d': { select: 'left', pan: 'middle', confirm: 'right', zoom: 'middle' },
+      '3d': {
+        select: 'left',
+        pan: 'middle',
+        confirm: 'right',
+        orbit: 'right',
+        zoom: 'middle'
+      }
+    }
     send(
       command({
         type: 'set-mouse-bindings',
-        bindings: state().settings.mouseBindings,
+        bindings,
         persist: 'yes'
       })
     )
