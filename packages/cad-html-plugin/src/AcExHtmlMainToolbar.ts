@@ -683,7 +683,7 @@ function createSettingsItem(
     {
       id: 'mouse-bindings',
       label: 'toolbar.mouseBindings',
-      icon: AcExHtmlIcons.settings,
+      icon: AcExHtmlIcons.mouseBindings,
       requiresDocument: false,
       action: () => handlers.openMouseBindings()
     },

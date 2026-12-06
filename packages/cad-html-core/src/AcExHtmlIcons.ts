@@ -43,6 +43,7 @@ import {
   ICON_PAN,
   ICON_POLAR_TRACKING,
   ICON_SELECT,
+  ICON_MOUSE_BINDINGS,
   ICON_SETTINGS,
   ICON_SIMULATED_MOUSE,
   ICON_SWITCH_BG,
@@ -150,6 +151,8 @@ export const AcExHtmlIcons = {
   clearMarkups: ICON_CLEAR_MARKUPS,
   /** Phone settings parent toolbar icon. */
   settings: ICON_SETTINGS,
+  /** Mouse button binding settings. */
+  mouseBindings: ICON_MOUSE_BINDINGS,
   /** Simulated-mouse touch pick toggle. */
   simulatedMouse: ICON_SIMULATED_MOUSE,
   /** Toggle drawing background between black and white. */
