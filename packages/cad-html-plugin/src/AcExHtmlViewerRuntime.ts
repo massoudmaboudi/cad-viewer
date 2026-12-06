@@ -2,6 +2,7 @@ import type { AcExHtmlPackageManifest } from '@mlightcad/cad-html-core'
 import type {
   AcExHtmlExtents,
   AcExHtmlHostCommand,
+  AcExHtmlHostLifecycleState,
   AcExHtmlHostState,
   AcExHtmlLayoutSnapshot,
   AcExHtmlLineBatch,
@@ -69,7 +70,7 @@ import {
   acexHtmlSnapshotPayloadToCompressedBytes
 } from '@mlightcad/cad-html-core'
 import { ACEX_MAX_COMPRESSED_BYTES } from '@mlightcad/cad-html-core'
-import { accmYieldForPaint, FLOAT_TOL } from '@mlightcad/data-model'
+import { accmYieldForPaint, FLOAT_TOL, log } from '@mlightcad/data-model'
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { LineMaterial } from 'three/examples/jsm/lines/LineMaterial.js'
@@ -94,7 +95,9 @@ import {
 import { setupAcExHtmlExpiryMonitor } from './AcExHtmlExpiryUi.js'
 import {
   AcExHtmlHostBridgeError,
-  setupAcExHtmlHostBridge
+  type AcExHtmlHostLifecycleBridgeController,
+  setupAcExHtmlHostBridge,
+  setupAcExHtmlHostLifecycleBridge
 } from './AcExHtmlHostBridge.js'
 import {
   type AcExHtmlMainToolbarController,
@@ -103,7 +106,18 @@ import {
 } from './AcExHtmlMainToolbar.js'
 import { setupAcExHtmlMeasurePanel } from './AcExHtmlMeasurePanel.js'
 import { setupAcExHtmlMeasureSettings } from './AcExHtmlMeasureSettings.js'
+import { acexHtmlMouseButtons } from './AcExHtmlMouseButtons.js'
+import {
+  AcExHtmlMouseSettings,
+  acexHtmlReadMouseBindings
+} from './AcExHtmlMouseSettings.js'
 import { setupAcExHtmlNavTools } from './AcExHtmlNavTools.js'
+import {
+  acexHtmlCacheOrbitBounds,
+  acexHtmlComputeOrbitBounds,
+  acexHtmlFitOrbitCamera,
+  acexHtmlFitOrbitDepth
+} from './AcExHtmlOrbitCamera.js'
 import { promptAcExHtmlPackageSource } from './AcExHtmlPackageSourceGate.js'
 import { setupAcExHtmlReviewPanel } from './AcExHtmlReviewPanel.js'
 import {
@@ -114,6 +128,14 @@ import {
 } from './AcExHtmlShortCutSelection.js'
 import { setupAcExHtmlShortCutToolbar } from './AcExHtmlShortCutToolbar.js'
 import {
+  acapMatchesMouseConfirm,
+  acapMatchesMouseSelection,
+  type AcApMouseBindings,
+  acapRegisterHtmlViewerControlsI18n,
+  acapResolveMouseNavigation,
+  AcApViewCubeCompassController,
+  AcApViewCubeCompassOverlay,
+  type AcApViewCubeOrientation,
   acedClearDomSelection,
   acedGuardCanvasTouchCallout
 } from './AcExHtmlSimpleViewerUi.js'
@@ -171,6 +193,7 @@ import {
 import { acexMaybeShowTouchPointTutorial } from './AcExTouchPointTutorial.js'
 import {
   acexHtmlWithAllLayerGroupsVisible,
+  acexHtmlWithFrustumCullingDisabled,
   assignLayoutGeometryFrom,
   layoutHasBatchGeometry,
   releaseInactiveLayoutBatchBuffers,
@@ -237,6 +260,7 @@ function wireStatusBarVisibility(el: HTMLElement): void {
 }
 
 const ACEX_HTML_THEME_STORAGE_KEY = 'mlcad-html-theme'
+const ACEX_HTML_VIEWCUBE_STORAGE_KEY = 'mlcad-html-viewcube-compass'
 
 type AcExHtmlTheme = 'dark' | 'light'
 
@@ -248,6 +272,25 @@ function loadStoredTheme(): AcExHtmlTheme {
     /* private mode */
   }
   return 'dark'
+}
+
+function loadStoredViewCubeVisible(): boolean {
+  try {
+    const raw = localStorage.getItem(ACEX_HTML_VIEWCUBE_STORAGE_KEY)
+    if (raw === '0' || raw === 'false') return false
+    if (raw === '1' || raw === 'true') return true
+  } catch {
+    /* private mode */
+  }
+  return true
+}
+
+function storeViewCubeVisible(visible: boolean): void {
+  try {
+    localStorage.setItem(ACEX_HTML_VIEWCUBE_STORAGE_KEY, visible ? '1' : '0')
+  } catch {
+    /* private mode */
+  }
 }
 
 function applyHtmlTheme(theme: AcExHtmlTheme): void {
@@ -366,6 +409,42 @@ function flipNearBlackWhiteMaterials(root: THREE.Object3D): void {
   })
 }
 
+interface AcExHtmlHostContext {
+  parentOrigin: string
+  lifecycle: AcExHtmlHostLifecycleBridgeController
+}
+
+function setLifecycleGate(
+  host: AcExHtmlHostContext | null,
+  gate: Extract<AcExHtmlHostLifecycleState, { stage: 'access-gate' }>['gate']
+): void {
+  host?.lifecycle.update({ stage: 'access-gate', gate, failure: null })
+}
+
+function failLifecycle(
+  host: AcExHtmlHostContext | null,
+  failure: Extract<AcExHtmlHostLifecycleState, { stage: 'failed' }>['failure']
+): void {
+  host?.lifecycle.update({ stage: 'failed', gate: null, failure })
+}
+
+function resumeLifecycle(host: AcExHtmlHostContext | null): void {
+  host?.lifecycle.update({ stage: 'started', gate: null, failure: null })
+}
+
+function isLifecycleAccessExpired(host: AcExHtmlHostContext | null): boolean {
+  const state = host?.lifecycle.getState()
+  return state?.stage === 'access-gate' && state.gate === 'expired'
+}
+
+function isAccessGateExpired(): boolean {
+  return (
+    document
+      .getElementById('mlcad-access-gate')
+      ?.classList.contains('mlcad-access-gate--expired') === true
+  )
+}
+
 /**
  * Opens a self-contained HTML that embeds progressive ACEX chunks
  * (`#mlcad-package` with `mode: "embedded"`).
@@ -375,7 +454,8 @@ function flipNearBlackWhiteMaterials(root: THREE.Object3D): void {
  */
 async function openAcExHtmlEmbeddedPackageSession(
   packageEl: HTMLElement,
-  i18n: AcExHtmlI18n
+  i18n: AcExHtmlI18n,
+  host: AcExHtmlHostContext | null
 ): Promise<{
   manifest: AcExHtmlPackageManifest
   decryptKey: CryptoKey | null
@@ -386,6 +466,7 @@ async function openAcExHtmlEmbeddedPackageSession(
     showViewerError(
       i18n.t('status.loadFailed', { error: 'Invalid embedded package.' })
     )
+    failLifecycle(host, 'startup')
     return null
   }
 
@@ -395,6 +476,7 @@ async function openAcExHtmlEmbeddedPackageSession(
 
   if (access && acexHtmlIsAccessExpired(access)) {
     showAcExHtmlAccessExpired(i18n, expiresAt)
+    setLifecycleGate(host, 'expired')
     return null
   }
 
@@ -406,17 +488,20 @@ async function openAcExHtmlEmbeddedPackageSession(
       showViewerError(
         i18n.t('status.loadFailed', { error: 'Missing access metadata.' })
       )
+      failLifecycle(host, 'startup')
       return null
     }
 
     let failedAttempts = 0
     let pendingError: 'access.wrongPassword' | undefined
 
+    setLifecycleGate(host, 'password')
     while (failedAttempts < ACEX_HTML_MAX_PASSWORD_ATTEMPTS) {
       try {
         const password = await promptAcExHtmlAccessPassword(i18n, {
           errorKey: pendingError,
-          expiresAt
+          expiresAt,
+          onExpire: () => setLifecycleGate(host, 'expired')
         })
         pendingError = undefined
         try {
@@ -428,20 +513,43 @@ async function openAcExHtmlEmbeddedPackageSession(
           decryptKey = key
           break
         } catch {
+          if (expiresAt != null && Date.now() > expiresAt) {
+            showAcExHtmlAccessExpired(i18n, expiresAt)
+            setLifecycleGate(host, 'expired')
+            return null
+          }
           failedAttempts++
           if (failedAttempts >= ACEX_HTML_MAX_PASSWORD_ATTEMPTS) {
             lockAcExHtmlAccessGate(i18n)
+            setLifecycleGate(host, 'locked')
             return null
           }
           pendingError = 'access.wrongPassword'
         }
       } catch {
+        // Expiry cancels the password prompt after the gate is already marked.
+        if (isLifecycleAccessExpired(host) || isAccessGateExpired()) {
+          setLifecycleGate(host, 'expired')
+          return null
+        }
+        failLifecycle(host, 'startup')
         return null
       }
     }
     if (!manifest || !decryptKey) {
+      if (isLifecycleAccessExpired(host) || isAccessGateExpired()) {
+        setLifecycleGate(host, 'expired')
+        return null
+      }
+      failLifecycle(host, 'startup')
       return null
     }
+    if (expiresAt != null && Date.now() > expiresAt) {
+      showAcExHtmlAccessExpired(i18n, expiresAt)
+      setLifecycleGate(host, 'expired')
+      return null
+    }
+    resumeLifecycle(host)
   } else {
     manifest = config.manifest
   }
@@ -463,12 +571,13 @@ async function openAcExHtmlPackageSession(options: {
   search: string
   configManifestUrl?: string
   i18n: AcExHtmlI18n
+  host: AcExHtmlHostContext | null
 }): Promise<{
   manifest: AcExHtmlPackageManifest
   manifestUrl: string
   fetchImpl: typeof fetch
 } | null> {
-  const { i18n } = options
+  const { host, i18n } = options
   const initial = acexHtmlChooseInitialManifestHref({
     search: options.search,
     configManifestUrl: options.configManifestUrl
@@ -514,6 +623,7 @@ async function openAcExHtmlPackageSession(options: {
         ? i18n.t('package.invalidManifest', { error: first.error.message })
         : i18n.t('package.loadFailed', { error: first.error.message })
     showViewerError(message)
+    failLifecycle(host, 'startup')
     return null
   }
 
@@ -526,6 +636,7 @@ async function openAcExHtmlPackageSession(options: {
     | undefined = 'package.manifestNotFound'
   let gateErrorMessage: string | undefined
 
+  setLifecycleGate(host, 'package-source')
   for (;;) {
     let choice: Awaited<ReturnType<typeof promptAcExHtmlPackageSource>>
     try {
@@ -535,12 +646,14 @@ async function openAcExHtmlPackageSession(options: {
       })
     } catch {
       showViewerError(i18n.t('package.manifestNotFound'))
+      failLifecycle(host, 'startup')
       return null
     }
 
     if (choice.kind === 'url') {
       const loaded = await tryUrl(choice.href)
       if (loaded.ok) {
+        resumeLifecycle(host)
         return {
           manifest: loaded.manifest,
           manifestUrl: loaded.manifestUrl,
@@ -559,6 +672,7 @@ async function openAcExHtmlPackageSession(options: {
 
     const loaded = await tryUrl(choice.manifestUrl, choice.fetchImpl)
     if (loaded.ok) {
+      resumeLifecycle(host)
       return {
         manifest: loaded.manifest,
         manifestUrl: loaded.manifestUrl,
@@ -576,12 +690,46 @@ async function openAcExHtmlPackageSession(options: {
 }
 
 function bootstrap(): void {
-  void accmYieldForPaint().then(() => startViewer())
+  let host: AcExHtmlHostContext | null = null
+  const configElement = document.getElementById('mlcad-host-bridge')
+  if (configElement && window.parent !== window) {
+    try {
+      const config: unknown = JSON.parse(configElement.textContent ?? '')
+      if (
+        typeof config !== 'object' ||
+        config === null ||
+        !('parentOrigin' in config) ||
+        typeof config.parentOrigin !== 'string'
+      ) {
+        throw new Error('Invalid host bridge configuration')
+      }
+      const { parentOrigin } = acexHtmlNormalizeHostBridgeConfig({
+        parentOrigin: config.parentOrigin
+      })
+      const lifecycle = setupAcExHtmlHostLifecycleBridge({
+        window,
+        parentOrigin
+      })
+      host = { parentOrigin, lifecycle }
+      window.addEventListener('pagehide', lifecycle.dispose, { once: true })
+    } catch (error) {
+      console.error('Could not start HTML host bridge', error)
+    }
+  }
+  void accmYieldForPaint()
+    .then(() => startViewer(host))
+    .catch(error => {
+      console.error('Could not start HTML viewer', error)
+      const i18n = new AcExHtmlI18n(acexHtmlDetectLocale())
+      showViewerError(i18n.t('status.loadFailed', { error: String(error) }))
+      failLifecycle(host, 'startup')
+    })
 }
 
 async function resolveSnapshotPayload(
   snapshotEl: HTMLElement,
-  i18n: AcExHtmlI18n
+  i18n: AcExHtmlI18n,
+  host: AcExHtmlHostContext | null
 ): Promise<{ payload: string; expiresAt: number | null } | null> {
   const accessEl = document.getElementById('mlcad-access')
   const manifest = acexHtmlParseAccessManifest(accessEl?.textContent)
@@ -589,6 +737,7 @@ async function resolveSnapshotPayload(
 
   if (manifest && acexHtmlIsAccessExpired(manifest)) {
     showAcExHtmlAccessExpired(i18n, expiresAt)
+    setLifecycleGate(host, 'expired')
     return null
   }
 
@@ -602,41 +751,60 @@ async function resolveSnapshotPayload(
     showViewerError(
       i18n.t('status.loadFailed', { error: 'Missing access metadata.' })
     )
+    failLifecycle(host, 'startup')
     return null
   }
 
   let failedAttempts = 0
   let pendingError: 'access.wrongPassword' | undefined
 
+  setLifecycleGate(host, 'password')
   while (failedAttempts < ACEX_HTML_MAX_PASSWORD_ATTEMPTS) {
     try {
       const password = await promptAcExHtmlAccessPassword(i18n, {
         errorKey: pendingError,
-        expiresAt
+        expiresAt,
+        onExpire: () => setLifecycleGate(host, 'expired')
       })
       pendingError = undefined
       try {
         const encoding = acexHtmlParseBinaryEncoding(
           snapshotEl.getAttribute('type')
         )
-        return {
-          payload: await acexHtmlDecryptSnapshotPayload(
-            password,
-            payload,
-            manifest.salt,
-            encoding
-          ),
-          expiresAt
+        const decrypted = await acexHtmlDecryptSnapshotPayload(
+          password,
+          payload,
+          manifest.salt,
+          encoding
+        )
+        if (expiresAt != null && Date.now() > expiresAt) {
+          showAcExHtmlAccessExpired(i18n, expiresAt)
+          setLifecycleGate(host, 'expired')
+          return null
         }
+        resumeLifecycle(host)
+        return { payload: decrypted, expiresAt }
       } catch {
+        if (expiresAt != null && Date.now() > expiresAt) {
+          showAcExHtmlAccessExpired(i18n, expiresAt)
+          setLifecycleGate(host, 'expired')
+          return null
+        }
         failedAttempts++
         if (failedAttempts >= ACEX_HTML_MAX_PASSWORD_ATTEMPTS) {
           lockAcExHtmlAccessGate(i18n)
+          setLifecycleGate(host, 'locked')
           return null
         }
         pendingError = 'access.wrongPassword'
       }
     } catch {
+      // Expiry cancels the password prompt after the gate is already marked.
+      if (isLifecycleAccessExpired(host) || isAccessGateExpired()) {
+        setLifecycleGate(host, 'expired')
+        return null
+      }
+      failLifecycle(host, 'startup')
       return null
     }
   }
@@ -644,12 +812,13 @@ async function resolveSnapshotPayload(
   return null
 }
 
-async function startViewer(): Promise<void> {
+async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
   const root = document.getElementById('mlcad-root')
   const snapshotEl = document.getElementById('mlcad-snapshot')
   const packageEl = document.getElementById('mlcad-package')
   if (!root || (!snapshotEl && !packageEl)) {
     hideLoading()
+    failLifecycle(host, 'startup')
     return
   }
 
@@ -689,7 +858,11 @@ async function startViewer(): Promise<void> {
       }
 
       if (packageMode === 'embedded') {
-        const opened = await openAcExHtmlEmbeddedPackageSession(packageEl, i18n)
+        const opened = await openAcExHtmlEmbeddedPackageSession(
+          packageEl,
+          i18n,
+          host
+        )
         if (!opened) {
           return
         }
@@ -705,7 +878,8 @@ async function startViewer(): Promise<void> {
           pageUrl: window.location.href,
           search: window.location.search,
           configManifestUrl: config.manifestUrl,
-          i18n
+          i18n,
+          host
         })
         if (!opened) {
           return
@@ -721,7 +895,7 @@ async function startViewer(): Promise<void> {
         removeSnapshotElement(packageEl)
       }
     } else if (snapshotEl) {
-      const resolved = await resolveSnapshotPayload(snapshotEl, i18n)
+      const resolved = await resolveSnapshotPayload(snapshotEl, i18n, host)
       if (!resolved) {
         return
       }
@@ -739,10 +913,12 @@ async function startViewer(): Promise<void> {
     }
   } catch (error) {
     showViewerError(i18n.t('status.loadFailed', { error: String(error) }))
+    failLifecycle(host, 'startup')
     return
   }
 
   const viewerMode: AcExHtmlViewerMode = snapshot.meta.viewerMode ?? 'measure'
+  const enable3DNavigation = snapshot.meta.enable3DNavigation === true
   const measureEnabled = viewerMode === 'measure'
 
   if (snapshot.meta.docsBaseUrl) {
@@ -757,12 +933,18 @@ async function startViewer(): Promise<void> {
   applyHtmlTheme(loadStoredTheme())
   syncSimulatedMouseButton(acexIsSimulatedMouseEnabled(), i18n)
   i18n.applyToDocument()
+  acapRegisterHtmlViewerControlsI18n(i18n.locale)
+  let mouseBindings = acexHtmlReadMouseBindings(error => {
+    log.warn('Unable to load HTML viewer mouse bindings', error)
+    statusEl.textContent = i18n.t('mouseBindings.storageError')
+  })
 
   const initialLayout =
     snapshot.layouts.find(l => l.btrId === snapshot.activeLayoutBtrId) ??
     snapshot.layouts[0]
   if (!initialLayout) {
     showViewerError(i18n.t('status.noLayout'))
+    failLifecycle(host, 'startup')
     return
   }
   let layout = initialLayout
@@ -804,6 +986,18 @@ async function startViewer(): Promise<void> {
   })
 
   const { width: initialWidth, height: initialHeight } = getCanvasSize()
+  let is3DOrbitEnabled = false
+  const readiness = { geometry: false, osnap: false }
+  let viewCube: AcApViewCubeCompassController | null = null
+  let viewCubeOverlay: AcApViewCubeCompassOverlay | null = null
+  let resetOrbitControlsFn: (() => void) | null = null
+  const orbitSceneSphere = new THREE.Sphere()
+  let saved2DView: {
+    centerX: number
+    centerY: number
+    zoom: number
+    navMode: 'select' | 'pan' | 'zoom-window'
+  } | null = null
   const camera = new THREE.OrthographicCamera(
     -initialWidth / 2,
     initialWidth / 2,
@@ -816,7 +1010,30 @@ async function startViewer(): Promise<void> {
   camera.up.set(0, 1, 0)
   camera.updateProjectionMatrix()
 
-  const controls = createOrbitControls(camera, renderer.domElement)
+  const controls = createOrbitControls(
+    camera,
+    renderer.domElement,
+    mouseBindings
+  )
+  const orbitCamera = new THREE.OrthographicCamera(
+    -initialWidth / 2,
+    initialWidth / 2,
+    initialHeight / 2,
+    -initialHeight / 2,
+    ACEX_HTML_CAMERA_NEAR,
+    2 * ACEX_CAMERA_DISTANCE
+  )
+  orbitCamera.up.set(0, 0, 1)
+  let orbitControls = new OrbitControls(orbitCamera, renderer.domElement)
+  orbitControls.enabled = false
+  orbitControls.enableDamping = false
+  orbitControls.zoomSpeed = 5
+  orbitControls.zoomToCursor = true
+  orbitControls.mouseButtons = acexHtmlMouseButtons(mouseBindings, '3d', true)
+  orbitControls.touches = {
+    ONE: THREE.TOUCH.ROTATE,
+    TWO: THREE.TOUCH.DOLLY_PAN
+  }
 
   const modelLayout = snapshot.layouts.find(item => item.isModelSpace)
   const hasPaperViewports = snapshotHasPaperViewports(snapshot.layouts)
@@ -1060,10 +1277,15 @@ async function startViewer(): Promise<void> {
    * with every layer group visible before releasing CPU arrays.
    */
   const releaseCpuAfterGpuUpload = () => {
+    // Opening camera (`initialView: 'current'`) may leave title-block /
+    // off-screen batches outside the frustum. Disable culling only for this
+    // upload pass so every mesh reaches the GPU before CPU arrays drop.
     acexHtmlWithAllLayerGroupsVisible(
       [paperLayerGroups, modelLayerGroups],
       () => {
-        render()
+        acexHtmlWithFrustumCullingDisabled([paperRoot, modelRoot], () => {
+          render()
+        })
       }
     )
     // Paint the correct visibility; the upload pass above may have drawn
@@ -1074,12 +1296,14 @@ async function startViewer(): Promise<void> {
     for (const target of snapshot.layouts) {
       refreshBatchExtentCache(target)
     }
+    acexHtmlCacheOrbitBounds(modelRoot)
     releaseLayerGroupsGeometryCpuArrays(paperLayerGroups)
     releaseLayerGroupsGeometryCpuArrays(modelLayerGroups)
     releaseSnapshotBatchBuffers(snapshot)
     releaseSnapshotOsnapCatalogs(snapshot)
     // Force ACEO re-fetch when geometry is rehydrated for a later rebuild.
     packageSession?.loadedOsnapLayouts.clear()
+    if (is3DOrbitEnabled) refreshOrbitDepthBounds()
   }
 
   const disposePaperGeometry = () => {
@@ -1135,16 +1359,20 @@ async function startViewer(): Promise<void> {
       item => item.btrId === target.btrId
     )
     if (!layoutRef) {
-      session.loadedLayouts.add(target.btrId)
-      return
+      throw new Error('Package layout is missing')
     }
 
     const chunkById = new Map(
       session.manifest.chunks.map(chunk => [chunk.id, chunk])
     )
-    const chunks = layoutRef.chunkIds
-      .map(id => chunkById.get(id))
-      .filter((chunk): chunk is NonNullable<typeof chunk> => chunk != null)
+    const chunks = layoutRef.chunkIds.map(id => {
+      const chunk = chunkById.get(id)
+      if (!chunk) throw new Error('Package geometry chunk reference is missing')
+      if (chunk.layoutBtrId !== target.btrId) {
+        throw new Error('Package geometry chunk reference has the wrong layout')
+      }
+      return chunk
+    })
 
     // Parallel download window; bytes may arrive out of order but the
     // prefetcher hands them back in manifest (paint) order.
@@ -1186,6 +1414,9 @@ async function startViewer(): Promise<void> {
         total: String(chunks.length)
       })
       const decoded = acexHtmlDecodeChunkPayload(entry.bytes)
+      if (decoded.layoutBtrId !== target.btrId) {
+        throw new Error('Package geometry chunk has the wrong layout')
+      }
       const lineStart = target.lineBatches.length
       const meshStart = target.meshBatches.length
       target.lineBatches.push(...decoded.lineBatches)
@@ -1232,8 +1463,7 @@ async function startViewer(): Promise<void> {
       item => item.btrId === target.btrId
     )
     if (!layoutRef) {
-      packageSession.loadedLayouts.add(target.btrId)
-      return
+      throw new Error('Package layout is missing')
     }
     clearLayoutSceneGeometry(target)
     target.lineBatches.length = 0
@@ -1292,6 +1522,23 @@ async function startViewer(): Promise<void> {
       target.osnap != null
     ) {
       return
+    }
+    const layoutRef = packageSession.manifest.layouts.find(
+      item => item.btrId === target.btrId
+    )
+    if (!layoutRef) throw new Error('Package layout is missing')
+    const osnapById = new Map(
+      (packageSession.manifest.osnapChunks ?? []).map(chunk => [
+        chunk.id,
+        chunk
+      ])
+    )
+    for (const id of layoutRef.osnapChunkIds ?? []) {
+      const chunk = osnapById.get(id)
+      if (!chunk) throw new Error('Package OSNAP chunk reference is missing')
+      if (chunk.layoutBtrId !== target.btrId) {
+        throw new Error('Package OSNAP chunk reference has the wrong layout')
+      }
     }
     packageSession.loadedOsnapLayouts.delete(target.btrId)
     await acexHtmlLoadPackageLayoutOsnap(
@@ -1508,8 +1755,34 @@ async function startViewer(): Promise<void> {
     camera.top = ACEX_CAMERA_FRUSTUM
     camera.bottom = -ACEX_CAMERA_FRUSTUM
     camera.updateProjectionMatrix()
-    AcExHtmlCameraZoomUniform.value = camera.zoom
+    orbitCamera.left = camera.left
+    orbitCamera.right = camera.right
+    orbitCamera.top = camera.top
+    orbitCamera.bottom = camera.bottom
+    orbitCamera.updateProjectionMatrix()
+    updateCameraZoomUniform()
     controls.update()
+    orbitControls.update()
+  }
+
+  const updateCameraZoomUniform = () => {
+    if (!is3DOrbitEnabled) {
+      AcExHtmlCameraZoomUniform.value = camera.zoom
+      return
+    }
+
+    AcExHtmlCameraZoomUniform.value = orbitCamera.zoom
+  }
+
+  const fit3DOrbitView = (bounds: THREE.Box3) => {
+    const { width, height } = getCanvasSize()
+    const direction = orbitCamera.position.clone().sub(orbitControls.target)
+    orbitControls.target.copy(
+      acexHtmlFitOrbitCamera(orbitCamera, bounds, width, height, direction)
+    )
+    if (resetOrbitControlsFn) resetOrbitControlsFn()
+    else orbitControls.update()
+    updateCameraZoomUniform()
   }
 
   const flyTo = (centerX: number, centerY: number, zoom?: number) => {
@@ -1546,6 +1819,14 @@ async function startViewer(): Promise<void> {
   }
 
   const zoomToExtents = (extents: AcExHtmlExtents, margin = 0.9) => {
+    if (is3DOrbitEnabled) {
+      fit3DOrbitView(
+        acexHtmlComputeOrbitBounds(modelRoot, extents, { clipToExtents: true })
+      )
+      render()
+      return
+    }
+
     const { width, height } = getCanvasSize()
     const spanX = Math.max(extents.maxX - extents.minX, FLOAT_TOL)
     const spanY = Math.max(extents.maxY - extents.minY, FLOAT_TOL)
@@ -1569,9 +1850,25 @@ async function startViewer(): Promise<void> {
   ): AcExHtmlExtents =>
     acexHtmlResolveLayoutViewExtents(target, fallbackExtentsForLayout(target))
 
+  const refreshOrbitDepthBounds = () => {
+    acexHtmlComputeOrbitBounds(
+      modelRoot,
+      viewExtentsForLayout(layout)
+    ).getBoundingSphere(orbitSceneSphere)
+  }
+
   const fit = () => {
     // Initial open and toolbar "Zoom extents" both frame the same export-time
     // layout box (viewport frames + geometry), never a partially painted one.
+    if (is3DOrbitEnabled) {
+      fit3DOrbitView(
+        acexHtmlComputeOrbitBounds(modelRoot, viewExtentsForLayout(layout), {
+          clipToExtents: true
+        })
+      )
+      render()
+      return
+    }
     zoomToExtents(viewExtentsForLayout(layout))
   }
 
@@ -1614,6 +1911,20 @@ async function startViewer(): Promise<void> {
     // captured when the layout was first framed (previous "Original" behavior).
     const saved = originalByLayout.get(layout.btrId)
     if (saved) {
+      if (is3DOrbitEnabled) {
+        const halfWidth = (camera.right - camera.left) / (2 * saved.zoom)
+        const halfHeight = (camera.top - camera.bottom) / (2 * saved.zoom)
+        zoomToExtents(
+          {
+            minX: saved.centerX - halfWidth,
+            minY: saved.centerY - halfHeight,
+            maxX: saved.centerX + halfWidth,
+            maxY: saved.centerY + halfHeight
+          },
+          1
+        )
+        return
+      }
       flyTo(saved.centerX, saved.centerY, saved.zoom)
       render()
       return
@@ -1859,10 +2170,15 @@ async function startViewer(): Promise<void> {
     sessionPanelVisible = nowVisible
     shortCutToolbarRef.current?.syncActionState()
   }
+  const confirmDrawingSession = () => {
+    if (sessionPanel && markup?.confirmSession(sessionPanel.getStringValue())) {
+      return true
+    }
+    return measure?.confirmSession() ?? false
+  }
   sessionPanel?.setHandlers({
     onConfirm: () => {
-      if (markup?.confirmSession(sessionPanel.getStringValue())) return
-      measure?.confirmSession()
+      confirmDrawingSession()
     },
     onCancel: () => {
       if (measure?.isActive) measure.cancelSession()
@@ -1906,11 +2222,22 @@ async function startViewer(): Promise<void> {
     const idleTouchPan =
       navMode != null && acexIdlePointerStrategy().enablesIdleTouchPan(navMode)
     setOrbitPanButtons(controls, {
-      leftMousePan: idlePan,
+      bindings: mouseBindings,
+      selectionPans: idlePan,
       oneFingerPan:
         (idlePan || drawing || idleTouchPan) && !preciseCaptureActive
     })
-    controls.enabled = !preciseCaptureActive
+    controls.enabled = !is3DOrbitEnabled && !preciseCaptureActive
+    orbitControls.enabled = is3DOrbitEnabled
+    orbitControls.mouseButtons = acexHtmlMouseButtons(
+      mouseBindings,
+      '3d',
+      idlePan
+    )
+    orbitControls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN
+    }
     sessionDrawStyleRef.current?.refresh()
     navToolsRef.current?.syncButtons()
   }
@@ -2179,12 +2506,206 @@ async function startViewer(): Promise<void> {
   const render = () => {
     // Keep near/far in sync every frame (OrbitControls / flyTo only move XY).
     fitCamerasDepth()
+    viewCube?.sync()
+    if (is3DOrbitEnabled) {
+      acexHtmlFitOrbitDepth(orbitCamera, orbitSceneSphere)
+      updateCameraZoomUniform()
+      renderer.render(scene, orbitCamera)
+      return
+    }
+
     measure?.syncOverlays()
     markup?.syncOverlays()
     renderer.render(scene, camera)
     renderPaperViewports()
     renderSnapLoupe()
   }
+
+  const toggle3DOrbit = () => {
+    if (!enable3DNavigation) return
+    if (is3DOrbitEnabled) {
+      is3DOrbitEnabled = false
+      orbitControls.enabled = false
+      controls.enabled = true
+      if (saved2DView) {
+        const saved = saved2DView
+        saved2DView = null
+        flyTo(saved.centerX, saved.centerY, saved.zoom)
+        navToolsRef.current?.setMode(saved.navMode)
+      }
+    } else {
+      if (!layout.isModelSpace || !readiness.geometry) return
+      navToolsRef.current?.cancelZoomWindow()
+      const currentMode = navToolsRef.current?.getMode() ?? 'pan'
+      saved2DView = {
+        centerX: controls.target.x,
+        centerY: controls.target.y,
+        zoom: camera.zoom,
+        navMode: currentMode === 'zoom-window' ? 'select' : currentMode
+      }
+      measure?.cancelMode()
+      markup?.cancelMode()
+      if (measure?.hasSelection) measure.clearSelection()
+      if (markup?.hasSelection) markup.clearSelection()
+      navToolsRef.current?.setMode('pan')
+      is3DOrbitEnabled = true
+      controls.enabled = false
+      orbitControls.enabled = true
+      refreshOrbitDepthBounds()
+      orbitCamera.up.copy(camera.up)
+      orbitCamera.position.copy(camera.position)
+      orbitControls.target.copy(controls.target)
+      fit3DOrbitView(
+        acexHtmlComputeOrbitBounds(modelRoot, viewExtentsForLayout(layout), {
+          clipToExtents: true
+        })
+      )
+    }
+
+    for (const id of ['mlcad-measure-overlays', 'mlcad-markup-overlays']) {
+      const overlay = document.getElementById(id)
+      if (overlay) overlay.hidden = is3DOrbitEnabled
+    }
+    setLeftPanForTools()
+    mainToolbarRef.current?.refresh()
+    render()
+  }
+
+  const getOrbitOrientation = (): AcApViewCubeOrientation =>
+    is3DOrbitEnabled
+      ? {
+          directionFromTarget: orbitCamera.position
+            .clone()
+            .sub(orbitControls.target)
+            .normalize(),
+          up: new THREE.Vector3(0, 1, 0).applyQuaternion(orbitCamera.quaternion)
+        }
+      : {
+          directionFromTarget: { x: 0, y: 0, z: 1 },
+          up: { x: 0, y: 1, z: 0 }
+        }
+
+  const onOrbitControlsChange = () => {
+    if (!is3DOrbitEnabled) return
+    updateCameraZoomUniform()
+    recomputeOsnapThresholdWcs()
+    bumpSnapCacheKey()
+    render()
+    scheduleHostStateNotification()
+  }
+  const resetOrbitControls = () => {
+    const target = orbitControls.target.clone()
+    // OrbitControls caches its up-axis quaternion when constructed.
+    orbitControls.dispose()
+    orbitControls = new OrbitControls(orbitCamera, renderer.domElement)
+    orbitControls.target.copy(target)
+    orbitControls.enabled = is3DOrbitEnabled
+    orbitControls.enableDamping = false
+    orbitControls.zoomSpeed = 5
+    orbitControls.zoomToCursor = true
+    const selectionPans = navToolsRef.current?.isPanEnabled() ?? true
+    orbitControls.mouseButtons = acexHtmlMouseButtons(
+      mouseBindings,
+      '3d',
+      selectionPans
+    )
+    orbitControls.touches = {
+      ONE: THREE.TOUCH.ROTATE,
+      TWO: THREE.TOUCH.DOLLY_PAN
+    }
+    orbitControls.addEventListener('change', onOrbitControlsChange)
+    orbitControls.update()
+  }
+  resetOrbitControlsFn = resetOrbitControls
+
+  const prepareOrbitAxis = () => {
+    if (orbitCamera.up.equals(new THREE.Vector3(0, 0, 1))) return
+    const target = orbitControls.target
+    const direction = orbitCamera.position.clone().sub(target)
+    const distance = direction.length()
+    if (distance > 0 && Math.abs(direction.z / distance) > 0.9999999999) {
+      const screenUp = new THREE.Vector3(0, 1, 0).applyQuaternion(
+        orbitCamera.quaternion
+      )
+      screenUp.z = 0
+      if (screenUp.lengthSq() < 1e-12) screenUp.set(0, 1, 0)
+      screenUp.normalize()
+      const tilt = THREE.MathUtils.degToRad(0.001)
+      const sign = direction.z >= 0 ? 1 : -1
+      orbitCamera.position
+        .copy(target)
+        .addScaledVector(screenUp, -sign * Math.sin(tilt) * distance)
+        .addScaledVector(
+          new THREE.Vector3(0, 0, 1),
+          sign * Math.cos(tilt) * distance
+        )
+    }
+    orbitCamera.up.set(0, 0, 1)
+    orbitCamera.lookAt(target)
+    resetOrbitControls()
+  }
+
+  const applyOrbitOrientation = (
+    orientation: AcApViewCubeOrientation,
+    finalize: boolean
+  ): void => {
+    const direction = new THREE.Vector3()
+      .copy(orientation.directionFromTarget)
+      .normalize()
+    const up = new THREE.Vector3()
+      .copy(orientation.up)
+      .addScaledVector(direction, -direction.dot(orientation.up))
+      .normalize()
+    if (direction.lengthSq() === 0 || up.lengthSq() === 0) return
+
+    const distance = Math.max(
+      orbitCamera.position.distanceTo(orbitControls.target),
+      1
+    )
+    orbitCamera.up.copy(up)
+    orbitCamera.position
+      .copy(orbitControls.target)
+      .addScaledVector(direction, distance)
+    orbitCamera.lookAt(orbitControls.target)
+    if (finalize) resetOrbitControls()
+    updateCameraZoomUniform()
+  }
+
+  let isViewCubeCompassVisible = loadStoredViewCubeVisible()
+
+  if (enable3DNavigation) {
+    // Mount on #mlcad-root so the widget can stack above measure/markup
+    // overlays (canvas-host has no z-index and would trap child stacking).
+    viewCubeOverlay = new AcApViewCubeCompassOverlay(root)
+    viewCubeOverlay.element.style.zIndex = '6'
+    viewCube = new AcApViewCubeCompassController(viewCubeOverlay, {
+      getViewOrientation: getOrbitOrientation,
+      setViewOrientation: (orientation, options) => {
+        if (!is3DOrbitEnabled) toggle3DOrbit()
+        if (!is3DOrbitEnabled) return
+        applyOrbitOrientation(orientation, options?.persistVportTwist === true)
+        render()
+      },
+      isModelSpace: () => layout.isModelSpace,
+      isFreeOrbitEnabled: () => is3DOrbitEnabled,
+      isCompassEnabled: () => readiness.geometry && isViewCubeCompassVisible,
+      getWidth: () => getCanvasSize().width,
+      getTop: () => {
+        const shortcut = root.querySelector<HTMLElement>(
+          '.ml-ui-shortcut-toolbar-shell'
+        )
+        const bar = shortcut?.getBoundingClientRect()
+        const rootTop = root.getBoundingClientRect().top
+        return bar && bar.width > 0
+          ? Math.max(12, bar.bottom - rootTop + 8)
+          : 12
+      },
+      getCanvas: () => renderer.domElement,
+      worldOnly: true
+    })
+  }
+
+  orbitControls.addEventListener('change', onOrbitControlsChange)
 
   paintPackageChunk = () => {
     const next = acexHtmlComputeLayerExtentsMap(
@@ -2198,6 +2719,7 @@ async function startViewer(): Promise<void> {
     layerExtentsByLayout.set(layout.btrId, new Map(layerExtents))
     refreshBatchExtentCache(layout)
     layerPanel?.syncLayerZoomButtons()
+    if (is3DOrbitEnabled) refreshOrbitDepthBounds()
     render()
   }
   requestViewerTextureRepaint = () => {
@@ -2456,7 +2978,30 @@ async function startViewer(): Promise<void> {
   }
 
   const toolbarHandlers: AcExHtmlMainToolbarHandlers = {
+    toggle3DOrbit,
+    is3DOrbit: () => is3DOrbitEnabled,
+    canOrbit3D: () => enable3DNavigation && layout.isModelSpace,
+    openMouseBindings: () => {
+      AcExHtmlMouseSettings.open(
+        root,
+        i18n,
+        mouseBindings,
+        value => {
+          mouseBindings = value
+          setLeftPanForTools()
+        },
+        enable3DNavigation
+      )
+    },
+    toggleViewCubeCompass: () => {
+      if (!enable3DNavigation) return
+      isViewCubeCompassVisible = !isViewCubeCompassVisible
+      storeViewCubeVisible(isViewCubeCompassVisible)
+      viewCube?.sync()
+    },
+    isViewCubeCompassVisible: () => isViewCubeCompassVisible,
     setNavMode: mode => {
+      if (is3DOrbitEnabled && mode !== 'pan') toggle3DOrbit()
       navToolsRef.current?.setMode(mode)
     },
     fit: () => {
@@ -2498,6 +3043,7 @@ async function startViewer(): Promise<void> {
     },
     switchLayout,
     setMeasureMode: mode => {
+      if (is3DOrbitEnabled) toggle3DOrbit()
       markup?.cancelMode()
       measure?.setMode(mode)
     },
@@ -2521,6 +3067,7 @@ async function startViewer(): Promise<void> {
       measure?.exportSidecar()
     },
     setMarkupMode: mode => {
+      if (is3DOrbitEnabled) toggle3DOrbit()
       measure?.cancelMode()
       markup?.setMode(mode)
     },
@@ -2582,31 +3129,36 @@ async function startViewer(): Promise<void> {
     }
   }
 
-  const readiness = { geometry: false, osnap: false }
   const toolbarHost = document.getElementById('mlcad-toolbar')
+  const toolbarReadiness = { geometry: false, osnap: false }
   if (toolbarHost) {
     mainToolbarRef.current = setupAcExHtmlMainToolbar({
       host: toolbarHost,
       themeHost: root,
       i18n,
       viewerMode,
+      enable3DNavigation,
       exportLayouts: snapshot.meta.exportLayouts !== false,
       layouts: snapshot.layouts.map(item => ({
         btrId: item.btrId,
         name: item.name
       })),
       getActiveLayoutBtrId: () => layout.btrId,
-      readiness,
+      readiness: toolbarReadiness,
       handlers: toolbarHandlers
     })
   }
 
-  const markGeometryReady = (ready: boolean) => {
-    readiness.geometry = ready
+  const markGeometryReady = (
+    geometryLoaded: boolean,
+    ready = geometryLoaded
+  ) => {
+    readiness.geometry = geometryLoaded
     mainToolbarRef.current?.setGeometryReady(ready)
+    viewCube?.sync()
     hostBridge?.notifyState()
   }
-  const markOsnapReady = (ready: boolean) => {
+  const markOsnapReady = (ready: boolean, controlsReady = ready) => {
     // View-only HTML has no measure/annotation buttons; treat OSNAP as ready
     // whenever geometry is ready so readiness stays consistent.
     if (!measureEnabled) {
@@ -2616,7 +3168,7 @@ async function startViewer(): Promise<void> {
       return
     }
     readiness.osnap = ready
-    mainToolbarRef.current?.setOsnapReady(ready)
+    mainToolbarRef.current?.setOsnapReady(controlsReady)
     hostBridge?.notifyState()
   }
 
@@ -2636,7 +3188,23 @@ async function startViewer(): Promise<void> {
     statusEl,
     i18n,
     render,
-    zoomToExtents,
+    onVisibilityChange: () => {
+      if (is3DOrbitEnabled) refreshOrbitDepthBounds()
+    },
+    zoomToLayer: (name, extents) => {
+      if (!is3DOrbitEnabled) {
+        zoomToExtents(extents)
+        return
+      }
+      const layerRoot = modelLayerGroups.get(name)
+      fit3DOrbitView(
+        acexHtmlComputeOrbitBounds(layerRoot ?? modelRoot, extents, {
+          includeHidden: layerRoot != null,
+          clipToExtents: layerRoot == null
+        })
+      )
+      render()
+    },
     cancelZoomWindow: () => navToolsRef.current?.cancelZoomWindow(),
     osnapIndexes: [osnapIndex, modelOsnapIndex].filter(
       (index): index is AcExOsnapIndex => index != null
@@ -2764,7 +3332,10 @@ async function startViewer(): Promise<void> {
     const next = snapshot.layouts.find(item => item.btrId === btrId)
     if (!next) return
 
+    if (is3DOrbitEnabled) toggle3DOrbit()
+
     const previousLayout = layout
+    const previousReadiness = { ...readiness }
     const previousWasPaper = !previousLayout.isModelSpace
 
     lastViewByLayout.set(layout.btrId, captureViewState())
@@ -2847,10 +3418,15 @@ async function startViewer(): Promise<void> {
       }
       paperRoot.removeFromParent()
       modelRoot.removeFromParent()
+      let recoveredGeometry = true
       try {
         await ensureLayoutGeometrySource(previousLayout)
-      } catch {
-        // Fall through to remount whatever is left.
+      } catch (restoreError) {
+        recoveredGeometry = false
+        console.error(
+          'Could not restore previous layout geometry',
+          restoreError
+        )
       }
       remountLayoutRoots(
         previousLayout,
@@ -2884,9 +3460,9 @@ async function startViewer(): Promise<void> {
 
       measure?.syncLayoutVisibility()
       markup?.syncLayoutVisibility()
-      markGeometryReady(true)
-      // Unlock measure even if snap rebuild is skipped; avoid leaving chrome gated.
-      markOsnapReady(true)
+      markGeometryReady(recoveredGeometry && previousReadiness.geometry, true)
+      markOsnapReady(recoveredGeometry && previousReadiness.osnap, true)
+      if (!recoveredGeometry) failLifecycle(host, 'geometry')
       mainToolbarRef.current?.refresh()
       recomputeOsnapThresholdWcs()
       bumpSnapCacheKey()
@@ -3032,23 +3608,26 @@ async function startViewer(): Promise<void> {
         bumpSnapCacheKey()
         render()
         measure?.refreshIdleStatus()
-        markOsnapReady(true)
+        markOsnapReady(!layoutFailure, true)
       } catch (error) {
         layoutFailure =
           error instanceof Error ? error : new Error(String(error))
         statusEl.textContent = i18n.t('status.loadFailed', {
           error: String(error)
         })
-        markOsnapReady(true)
+        markOsnapReady(false, true)
       }
     } else if (measureEnabled) {
       try {
         await rebuildOsnapForLoadedGeometry()
-        markOsnapReady(true)
+        markOsnapReady(!layoutFailure, true)
       } catch (error) {
         layoutFailure =
           error instanceof Error ? error : new Error(String(error))
-        markOsnapReady(true)
+        statusEl.textContent = i18n.t('status.loadFailed', {
+          error: String(error)
+        })
+        markOsnapReady(false, true)
       }
     }
 
@@ -3092,19 +3671,34 @@ async function startViewer(): Promise<void> {
     getMeasure: () => measure,
     getMarkup: () => markup,
     getNavTools: () => navToolsRef.current,
+    getMouseBindings: () => mouseBindings,
+    is3DOrbitEnabled: () => is3DOrbitEnabled,
+    prepareOrbitAxis,
+    confirmDrawingSession,
     render
   })
 
-  setupPanCursorFeedback(
-    renderer.domElement,
-    () => navToolsRef.current?.isPanEnabled() ?? !isToolActive()
-  )
+  setupPanCursorFeedback(renderer.domElement, event => {
+    const mode = is3DOrbitEnabled ? '3d' : '2d'
+    const selectionPans = navToolsRef.current?.isPanEnabled() ?? !isToolActive()
+    if (
+      selectionPans &&
+      !event.shiftKey &&
+      !event.ctrlKey &&
+      !event.metaKey &&
+      acapMatchesMouseSelection(mouseBindings, mode, event)
+    ) {
+      return true
+    }
+    return acapResolveMouseNavigation(mouseBindings, mode, event) === 'pan'
+  })
 
   renderer.domElement.addEventListener('contextmenu', event => {
     event.preventDefault()
   })
 
   i18n.setOnChange(() => {
+    acapRegisterHtmlViewerControlsI18n(i18n.locale)
     readyStatus = ''
     if (!measure?.isActive && !markup?.isActive) {
       measure?.refreshIdleStatus()
@@ -3117,6 +3711,7 @@ async function startViewer(): Promise<void> {
     measureSettingsRef.current?.refreshLabels()
     sessionDrawStyleRef.current?.refreshLabels()
     mainToolbarRef.current?.refreshLabels()
+    viewCube?.refreshLabels()
     expiryMonitor?.refreshLabels()
     // Re-apply visibility button label after i18n DOM refresh.
     if (markup) {
@@ -3148,6 +3743,22 @@ async function startViewer(): Promise<void> {
     )
   }
 
+  const signalInitialSceneReady = () => {
+    if (!host) return
+    window.requestAnimationFrame(() => {
+      if (
+        host.lifecycle.getState().stage === 'command-ready' &&
+        isHostAccessOpen()
+      ) {
+        host.lifecycle.update({
+          stage: 'initial-scene-ready',
+          gate: null,
+          failure: null
+        })
+      }
+    })
+  }
+
   const getHostState = (): AcExHtmlHostState => ({
     viewerMode,
     readiness: { ...readiness },
@@ -3164,7 +3775,13 @@ async function startViewer(): Promise<void> {
     })),
     layerPanelOpen: layerPanel?.isOpen() === true,
     navigation: navTools.getMode(),
-    camera: captureViewState(),
+    camera: is3DOrbitEnabled
+      ? {
+          centerX: orbitControls.target.x,
+          centerY: orbitControls.target.y,
+          zoom: orbitCamera.zoom
+        }
+      : captureViewState(),
     measurement: measure
       ? {
           mode: measure.mode,
@@ -3315,9 +3932,11 @@ async function startViewer(): Promise<void> {
         else if (command.mode === 'smart') toolbarHandlers.fitSmart()
         else {
           const factor = command.mode === 'in' ? 1.2 : 1 / 1.2
+          const activeCamera = is3DOrbitEnabled ? orbitCamera : camera
+          const activeControls = is3DOrbitEnabled ? orbitControls : controls
           const zoom = Math.min(
-            controls.maxZoom,
-            Math.max(controls.minZoom, camera.zoom * factor)
+            activeControls.maxZoom,
+            Math.max(activeControls.minZoom, activeCamera.zoom * factor)
           )
           if (!Number.isFinite(zoom) || zoom <= 0) {
             throw new AcExHtmlHostBridgeError(
@@ -3325,7 +3944,14 @@ async function startViewer(): Promise<void> {
               'Cannot apply the requested zoom'
             )
           }
-          flyTo(controls.target.x, controls.target.y, zoom)
+          if (is3DOrbitEnabled) {
+            orbitCamera.zoom = zoom
+            orbitCamera.updateProjectionMatrix()
+            orbitControls.update()
+            scheduleHostStateNotification()
+          } else {
+            flyTo(controls.target.x, controls.target.y, zoom)
+          }
           render()
         }
         break
@@ -3533,24 +4159,11 @@ async function startViewer(): Promise<void> {
   }
 
   const initializeHostBridge = () => {
-    const configElement = document.getElementById('mlcad-host-bridge')
-    if (!configElement || window.parent === window) return
+    if (!host) return
     try {
-      const config: unknown = JSON.parse(configElement.textContent ?? '')
-      if (
-        typeof config !== 'object' ||
-        config === null ||
-        !('parentOrigin' in config) ||
-        typeof config.parentOrigin !== 'string'
-      ) {
-        throw new Error('Invalid host bridge configuration')
-      }
-      const { parentOrigin } = acexHtmlNormalizeHostBridgeConfig({
-        parentOrigin: config.parentOrigin
-      })
       hostBridge = setupAcExHtmlHostBridge({
         window,
-        parentOrigin,
+        parentOrigin: host.parentOrigin,
         getState: getHostState,
         execute: executeHostCommand,
         isAccessible: isHostAccessOpen,
@@ -3574,10 +4187,16 @@ async function startViewer(): Promise<void> {
           render()
         }
       })
+      host.lifecycle.update({
+        stage: 'command-ready',
+        gate: null,
+        failure: null
+      })
       root.addEventListener('click', scheduleHostStateNotification, true)
       root.addEventListener('change', scheduleHostStateNotification, true)
     } catch (error) {
       console.error('Could not start HTML host bridge', error)
+      failLifecycle(host, 'startup')
     }
   }
 
@@ -3627,9 +4246,12 @@ async function startViewer(): Promise<void> {
   })
 
   window.addEventListener('pagehide', () => {
+    viewCube?.dispose()
+    viewCubeOverlay?.dispose()
     hostBridge?.dispose()
     hostBridge = null
     if (hostStateTimer !== null) window.clearTimeout(hostStateTimer)
+    expiryMonitor?.dispose()
     pendingFileDialog?.close()
     mainToolbarRef.current?.destroy()
     mainToolbarRef.current = null
@@ -3662,9 +4284,13 @@ async function startViewer(): Promise<void> {
         // by the loading overlay.
         shortCutToolbarRef.current?.syncTopOffset()
         pendingFileDialog?.close()
+        setLifecycleGate(host, 'expired')
       }
     })
     shortCutToolbarRef.current?.syncTopOffset()
+  }
+  if (expiresAt != null && Date.now() > expiresAt) {
+    return
   }
   // Reveal the canvas before package chunks / OSNAP indexing finish so the
   // drawing paints while background work continues. Toolbar stays disabled
@@ -3673,7 +4299,9 @@ async function startViewer(): Promise<void> {
   initializeHostBridge()
 
   if (!packageSession) {
+    render()
     markGeometryReady(true)
+    signalInitialSceneReady()
     if (measureEnabled) {
       markOsnapReady(false)
       try {
@@ -3684,9 +4312,15 @@ async function startViewer(): Promise<void> {
         render()
         markOsnapReady(true)
       } catch (error) {
+        if (expiresAt != null && Date.now() > expiresAt) {
+          console.error('HTML viewer OSNAP loading failed after expiry', error)
+          showAcExHtmlAccessExpired(i18n, expiresAt)
+          setLifecycleGate(host, 'expired')
+          return
+        }
         showViewerError(i18n.t('status.loadFailed', { error: String(error) }))
-        // Drawing is visible; allow measure/annotation without a full snap index.
-        markOsnapReady(true)
+        failLifecycle(host, 'osnap')
+        markOsnapReady(false, true)
       }
       releaseCpuAfterGpuUpload()
     } else {
@@ -3695,6 +4329,7 @@ async function startViewer(): Promise<void> {
   }
 
   if (packageSession) {
+    let initialGeometryLoaded = false
     try {
       const firstPaintLayouts: AcExHtmlLayoutSnapshot[] = [layout]
       if (!layout.isModelSpace && hasPaperViewports && modelLayout) {
@@ -3712,6 +4347,8 @@ async function startViewer(): Promise<void> {
       measure?.refreshIdleStatus()
       render()
       markGeometryReady(true)
+      initialGeometryLoaded = true
+      signalInitialSceneReady()
 
       // Cache per-layer extents while CPU batches are still resident.
       const paintedExtents = acexHtmlComputeLayerExtentsMap(
@@ -3746,11 +4383,16 @@ async function startViewer(): Promise<void> {
 
       releaseCpuAfterGpuUpload()
     } catch (error) {
+      if (expiresAt != null && Date.now() > expiresAt) {
+        console.error('HTML viewer package loading failed after expiry', error)
+        showAcExHtmlAccessExpired(i18n, expiresAt)
+        setLifecycleGate(host, 'expired')
+        return
+      }
       showViewerError(i18n.t('status.loadFailed', { error: String(error) }))
-      // Unlock chrome even when package geometry / OSNAP failed mid-stream so
-      // the toolbar does not stay permanently disabled after the error gate.
-      markGeometryReady(true)
-      markOsnapReady(true)
+      failLifecycle(host, initialGeometryLoaded ? 'osnap' : 'geometry')
+      markGeometryReady(initialGeometryLoaded, true)
+      markOsnapReady(false, true)
     }
   }
 }
@@ -3778,8 +4420,10 @@ interface AcExLayerPanelContext {
   i18n: AcExHtmlI18n
   /** Redraws the WebGL canvas after visibility changes. */
   render: () => void
-  /** Fits the camera to the given extents and redraws. */
-  zoomToExtents: (extents: AcExHtmlExtents) => void
+  /** Refreshes any cached bounds affected by a visibility change. */
+  onVisibilityChange: () => void
+  /** Fits the camera to the given layer extents and redraws. */
+  zoomToLayer: (name: string, extents: AcExHtmlExtents) => void
   /** Clears an in-progress zoom-window rubber band / mode before layer zoom. */
   cancelZoomWindow: () => void
   /** Object-snap indexes updated when layer visibility changes. */
@@ -3825,7 +4469,8 @@ function setupLayerPanel(
     statusEl,
     i18n,
     render,
-    zoomToExtents,
+    onVisibilityChange,
+    zoomToLayer: fitLayer,
     cancelZoomWindow,
     osnapIndexes,
     sortedLayerNames,
@@ -3865,6 +4510,7 @@ function setupLayerPanel(
     for (const index of osnapIndexes) {
       index.setLayerHidden(name, !visible)
     }
+    onVisibilityChange()
     const checkbox = checkboxes.get(name)
     if (checkbox) checkbox.checked = visible
     render()
@@ -3889,6 +4535,7 @@ function setupLayerPanel(
     for (const checkbox of checkboxes.values()) {
       checkbox.checked = visible
     }
+    onVisibilityChange()
     render()
     onChange?.()
   }
@@ -3897,7 +4544,7 @@ function setupLayerPanel(
     const extents = layerExtents.get(name)
     if (!extents) return false
     cancelZoomWindow()
-    zoomToExtents(extents)
+    fitLayer(name, extents)
     statusEl.textContent = i18n.t('status.zoomLayer', { name })
     return true
   }
@@ -4010,11 +4657,6 @@ function applyBatchPose(
   if (batch.renderOrder != null) {
     object.renderOrder = batch.renderOrder
   }
-  // Match live AcTrBatched* / mesh-glyph InstancedMeshes. The post-load
-  // "upload then drop CPU arrays" pass renders once under the opening camera;
-  // with `initialView: 'current'` that frustum often excludes the title block,
-  // so frustum-culled meshes never reach the GPU and vanish after CPU release.
-  object.frustumCulled = false
 }
 
 /**
@@ -4076,11 +4718,11 @@ function createLineObject(
   return object
 }
 
-/** Same defaults as {@link AcTrBaseView#createCameraControls}, plus left-button pan
- * for mouse and macOS trackpad three-finger drag. */
+/** Creates the 2D controls using the active CAD mouse assignments. */
 function createOrbitControls(
   camera: THREE.OrthographicCamera,
-  domElement: HTMLElement
+  domElement: HTMLElement,
+  bindings: AcApMouseBindings
 ): OrbitControls {
   const controls = new OrbitControls(camera, domElement)
   controls.enableDamping = false
@@ -4088,7 +4730,11 @@ function createOrbitControls(
   controls.enableRotate = false
   controls.zoomSpeed = 5
   controls.zoomToCursor = true
-  setOrbitPanButtons(controls, { leftMousePan: true, oneFingerPan: true })
+  setOrbitPanButtons(controls, {
+    bindings,
+    selectionPans: true,
+    oneFingerPan: true
+  })
   controls.update()
   return controls
 }
@@ -4096,22 +4742,22 @@ function createOrbitControls(
 /**
  * Configures OrbitControls mouse and touch pan independently.
  *
- * Idle pan: left mouse + one-finger touch. Drawing tools: one-finger touch
- * pan until precise capture, but no left-mouse pan so clicks still pick.
- * Select / loupe: middle mouse and two-finger gestures only.
+ * The pan tool temporarily maps the selection button to pan; drawing tools
+ * keep that button free for picks. Touch handling remains independent.
  */
 function setOrbitPanButtons(
   controls: OrbitControls,
-  options: { leftMousePan: boolean; oneFingerPan: boolean }
+  options: {
+    bindings: AcApMouseBindings
+    selectionPans: boolean
+    oneFingerPan: boolean
+  }
 ): void {
-  controls.mouseButtons = options.leftMousePan
-    ? {
-        LEFT: THREE.MOUSE.PAN,
-        MIDDLE: THREE.MOUSE.PAN
-      }
-    : {
-        MIDDLE: THREE.MOUSE.PAN
-      }
+  controls.mouseButtons = acexHtmlMouseButtons(
+    options.bindings,
+    '2d',
+    options.selectionPans
+  )
   controls.touches = options.oneFingerPan
     ? {
         ONE: THREE.TOUCH.PAN,
@@ -4122,10 +4768,10 @@ function setOrbitPanButtons(
       }
 }
 
-/** Grabbing cursor while middle-button or idle left-button pan is held. */
+/** Grabbing cursor while a configured pan gesture is held. */
 function setupPanCursorFeedback(
   domElement: HTMLElement,
-  isLeftPanEnabled: () => boolean
+  isPan: (event: PointerEvent) => boolean
 ): void {
   let panPointerId: number | null = null
 
@@ -4136,9 +4782,7 @@ function setupPanCursorFeedback(
   }
 
   domElement.addEventListener('pointerdown', event => {
-    const isMiddlePan = event.button === 1
-    const isLeftPan = event.button === 0 && isLeftPanEnabled()
-    if (!isMiddlePan && !isLeftPan) return
+    if (event.pointerType === 'touch' || !isPan(event)) return
     panPointerId = event.pointerId
     domElement.style.cursor = 'grabbing'
   })
@@ -4163,13 +4807,21 @@ interface AcExToolPointerInputOptions {
   getMarkup: () => AcExMarkupController | null
   /** Navigation tools (zoom-window, etc.), or `null` before they are created. */
   getNavTools: () => ReturnType<typeof setupAcExHtmlNavTools> | null
+  /** Current mouse-button assignments. */
+  getMouseBindings: () => AcApMouseBindings
+  /** True while the orbit camera owns pointer input. */
+  is3DOrbitEnabled: () => boolean
+  /** Restore the CAD world-Z axis before beginning a canvas orbit. */
+  prepareOrbitAxis: () => void
+  /** Confirm the active measurement or markup session. */
+  confirmDrawingSession: () => boolean
   /** Redraws the scene, overlays, paper viewports, and snap loupe. */
   render: () => void
 }
 
 /**
- * Left-button tool picking / selection on capture so selection can block
- * OrbitControls pan. While a drawing tool is active, mouse left-pan is off
+ * Tool picking / selection on capture so selection can block OrbitControls
+ * pan. While a drawing tool is active, selection-button pan is off
  * (clicks pick) but one-finger touch pan stays on until the snap loupe opens.
  * Touch drawing tools defer commit until pointerup so a long-press can open
  * the loupe; jig preview also waits until that precise-capture phase.
@@ -4187,8 +4839,18 @@ function setupToolPointerInput(options: AcExToolPointerInputOptions): void {
     getMeasure,
     getMarkup,
     getNavTools,
+    getMouseBindings,
+    is3DOrbitEnabled,
+    prepareOrbitAxis,
+    confirmDrawingSession,
     render
   } = options
+  let confirmGesture: {
+    pointerId: number
+    startX: number
+    startY: number
+    moved: boolean
+  } | null = null
   let pendingMove: { clientX: number; clientY: number } | null = null
   let moveRaf = 0
   const touchSession = new AcExTouchPointSession()
@@ -4616,7 +5278,36 @@ function setupToolPointerInput(options: AcExToolPointerInputOptions): void {
   domElement.addEventListener(
     'pointerdown',
     event => {
-      if (event.button !== 0) return
+      if (is3DOrbitEnabled()) {
+        const bindings = getMouseBindings()
+        const selectionPans = getNavTools()?.isPanEnabled() ?? true
+        const swapped = event.shiftKey || event.ctrlKey || event.metaKey
+        if (
+          event.pointerType === 'touch' ||
+          acapResolveMouseNavigation(bindings, '3d', event) === 'orbit' ||
+          (selectionPans &&
+            swapped &&
+            acapMatchesMouseSelection(bindings, '3d', event))
+        ) {
+          prepareOrbitAxis()
+        }
+        return
+      }
+      if (event.pointerType !== 'touch') {
+        const bindings = getMouseBindings()
+        if (
+          isDrawingToolActive() &&
+          acapMatchesMouseConfirm(bindings, '2d', event)
+        ) {
+          confirmGesture = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startY: event.clientY,
+            moved: false
+          }
+        }
+        if (!acapMatchesMouseSelection(bindings, '2d', event)) return
+      }
       if (event.pointerType !== 'touch' && acexShouldIgnoreCompatMouse()) {
         event.stopImmediatePropagation()
         return
@@ -4662,6 +5353,17 @@ function setupToolPointerInput(options: AcExToolPointerInputOptions): void {
     },
     true
   )
+  window.addEventListener('pointermove', event => {
+    if (
+      confirmGesture?.pointerId === event.pointerId &&
+      Math.hypot(
+        event.clientX - confirmGesture.startX,
+        event.clientY - confirmGesture.startY
+      ) >= 8
+    ) {
+      confirmGesture.moved = true
+    }
+  })
   domElement.addEventListener('pointermove', event => {
     const measure = getMeasure()
     const markup = getMarkup()
@@ -4695,10 +5397,23 @@ function setupToolPointerInput(options: AcExToolPointerInputOptions): void {
     }
   })
   window.addEventListener('pointerup', event => {
+    if (confirmGesture?.pointerId === event.pointerId) {
+      const moved =
+        confirmGesture.moved ||
+        Math.hypot(
+          event.clientX - confirmGesture.startX,
+          event.clientY - confirmGesture.startY
+        ) >= 8
+      confirmGesture = null
+      if (!moved && !is3DOrbitEnabled() && confirmDrawingSession()) {
+        render()
+      }
+    }
     if (acexIdlePointerStrategy().onPointerUp(event, idlePointerHost)) return
     endTouchPick(event, true)
   })
   window.addEventListener('pointercancel', event => {
+    if (confirmGesture?.pointerId === event.pointerId) confirmGesture = null
     if (acexIdlePointerStrategy().onPointerCancel(event, idlePointerHost)) {
       return
     }
