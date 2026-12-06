@@ -13,6 +13,11 @@ import {
   acexHtmlNormalizeHostBridgeConfig
 } from '@mlightcad/cad-html-core'
 
+import {
+  AcApMouseBindingError,
+  acapResolveMouseBindings
+} from './AcExHtmlSimpleViewerUi.js'
+
 const MAX_HOST_PAN_CSS_PIXELS = 1_000_000
 
 /** Expected failure of a host command. */
@@ -129,6 +134,26 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
+function isValidMouseBindings(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  for (const mode of ['2d', '3d'] as const) {
+    const bindings = value[mode]
+    if (!isRecord(bindings)) return false
+    const actions =
+      mode === '2d'
+        ? ['select', 'pan', 'confirm']
+        : ['select', 'pan', 'confirm', 'orbit']
+    if (actions.some(action => bindings[action] === undefined)) return false
+  }
+  try {
+    acapResolveMouseBindings(value)
+    return true
+  } catch (error) {
+    if (error instanceof AcApMouseBindingError) return false
+    throw error
+  }
+}
+
 function isCameraPoint(value: unknown): boolean {
   return (
     isRecord(value) &&
@@ -159,6 +184,11 @@ function isCommand(value: unknown): value is AcExHtmlHostCommand {
       return true
     case 'set-navigation':
       return ['select', 'pan', 'zoom-window'].some(mode => mode === value.mode)
+    case 'set-mouse-bindings':
+      return (
+        (value.persist === undefined || typeof value.persist === 'boolean') &&
+        isValidMouseBindings(value.bindings)
+      )
     case 'set-orbit':
       return typeof value.enabled === 'boolean'
     case 'set-chrome':

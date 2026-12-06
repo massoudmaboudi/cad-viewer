@@ -17,6 +17,26 @@ export const ACEX_HTML_HOST_BRIDGE_VERSION = 1
 /** Navigation tools provided by the HTML viewer. */
 export type AcExHtmlHostNavigation = 'select' | 'pan' | 'zoom-window'
 
+/** A mouse button assignable to an HTML viewer action. */
+export type AcExHtmlHostMouseButton = 'left' | 'middle' | 'right'
+
+/** Mouse bindings exposed by the HTML host protocol. */
+export interface AcExHtmlHostMouseBindings {
+  /** Assignments used in a 2D view. */
+  '2d': {
+    select: AcExHtmlHostMouseButton
+    pan: AcExHtmlHostMouseButton
+    confirm: AcExHtmlHostMouseButton
+  }
+  /** Assignments used in a 3D view. */
+  '3d': {
+    select: AcExHtmlHostMouseButton
+    pan: AcExHtmlHostMouseButton
+    confirm: AcExHtmlHostMouseButton
+    orbit: AcExHtmlHostMouseButton
+  }
+}
+
 /** Independently controllable HTML viewer chrome. */
 export type AcExHtmlHostChrome =
   | 'main-toolbar'
@@ -69,6 +89,13 @@ export type AcExHtmlHostWorldToClip = readonly [
  */
 export type AcExHtmlHostCommand =
   | { type: 'get-state' }
+  | { type: 'mouse-settings' }
+  | {
+      type: 'set-mouse-bindings'
+      bindings: AcExHtmlHostMouseBindings
+      /** Persist for future HTML viewer sessions; defaults to false. */
+      persist?: boolean
+    }
   | { type: 'set-navigation'; mode: AcExHtmlHostNavigation }
   | { type: 'set-orbit'; enabled: boolean }
   | { type: 'set-chrome'; target: AcExHtmlHostChrome; visible: boolean }
@@ -228,6 +255,7 @@ export interface AcExHtmlHostState {
   } | null
   history: { canUndo: boolean; canRedo: boolean; canErase: boolean }
   settings: {
+    mouseBindings: AcExHtmlHostMouseBindings
     theme: 'dark' | 'light'
     locale: AcExHtmlLocale
     simulatedMouse: boolean

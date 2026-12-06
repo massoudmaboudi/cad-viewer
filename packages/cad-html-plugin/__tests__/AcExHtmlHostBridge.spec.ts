@@ -13,6 +13,10 @@ import {
   setupAcExHtmlHostLifecycleBridge
 } from '../src/AcExHtmlHostBridge'
 
+jest.mock('../src/AcExHtmlSimpleViewerUi', () =>
+  jest.requireActual('../../cad-simple-viewer/src/app/AcApMouseBindings')
+)
+
 function state(): AcExHtmlHostState {
   return {
     features: [
@@ -51,7 +55,16 @@ function state(): AcExHtmlHostState {
       ortho: false,
       polar: false,
       polarAngle: 90,
-      polarPanelOpen: false
+      polarPanelOpen: false,
+      mouseBindings: {
+        '2d': { select: 'left', pan: 'middle', confirm: 'right' },
+        '3d': {
+          select: 'left',
+          pan: 'middle',
+          confirm: 'right',
+          orbit: 'right'
+        }
+      }
     }
   }
 }
@@ -112,6 +125,75 @@ describe('HTML host bridge', () => {
     type: 'command',
     requestId: 'request-1',
     command: value
+  })
+
+  it('accepts a request to open mouse settings', async () => {
+    send(command({ type: 'mouse-settings' }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(execute).toHaveBeenCalledWith({ type: 'mouse-settings' })
+  })
+
+  it('accepts valid host mouse bindings', async () => {
+    const operation = {
+      type: 'set-mouse-bindings',
+      bindings: {
+        '2d': { select: 'right', pan: 'left', confirm: 'middle' },
+        '3d': {
+          select: 'left',
+          pan: 'right',
+          confirm: 'right',
+          orbit: 'middle'
+        }
+      },
+      persist: true
+    }
+    send(command(operation))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(execute).toHaveBeenCalledWith(operation)
+  })
+
+  it.each([
+    {
+      '2d': { select: 'left', pan: 'left', confirm: 'right' },
+      '3d': { select: 'left', pan: 'middle', confirm: 'right', orbit: 'right' }
+    },
+    {
+      '2d': { select: 'left', pan: 'middle', confirm: 'right' },
+      '3d': { select: 'left', pan: 'middle', confirm: 'right', orbit: 'other' }
+    },
+    { '2d': { select: 'left', pan: 'middle', confirm: 'right' } }
+  ])('rejects invalid or incomplete host mouse bindings %#', async bindings => {
+    send(command({ type: 'set-mouse-bindings', bindings }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(execute).not.toHaveBeenCalled()
+    expect(post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'result',
+        ok: false,
+        error: expect.objectContaining({ code: 'invalid-command' })
+      }),
+      'https://trusted.example'
+    )
+  })
+
+  it('rejects an invalid mouse-binding persistence option', async () => {
+    send(
+      command({
+        type: 'set-mouse-bindings',
+        bindings: state().settings.mouseBindings,
+        persist: 'yes'
+      })
+    )
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(execute).not.toHaveBeenCalled()
+    expect(post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'result',
+        ok: false,
+        error: expect.objectContaining({ code: 'invalid-command' })
+      }),
+      'https://trusted.example'
+    )
   })
 
   it('fails pending set-camera requests when the bridge is disposed', () => {
