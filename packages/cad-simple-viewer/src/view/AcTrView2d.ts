@@ -937,11 +937,14 @@ export class AcTrView2d extends AcEdBaseView {
         const gesture = selectionPan
         if (!gesture || event.pointerId !== gesture.pointerId) return
         if (!canContinueSelectionPan(gesture)) {
-          // Clear the temporary mapping and restore pan for other buttons
-          // immediately so a lost pointerup cannot leave middle-button pan off.
+          // Drop the temporary select→pan mapping and keep pan disabled for the
+          // rest of this pointer gesture. OrbitControls already latched PAN on
+          // pointerdown; re-enabling pan here would keep moving the camera
+          // (e.g. after mode flips to PAN mid-drag). releaseSelectionPan
+          // restores panEnabled on pointerup/blur/next pointerdown.
           gesture.cancelled = true
           gesture.layout.clearMouseNavigation()
-          gesture.layout.panEnabled = gesture.previousPanEnabled
+          gesture.layout.panEnabled = false
           restoreSelectionPanCursor(gesture)
           resetSelectionDrag()
           return
