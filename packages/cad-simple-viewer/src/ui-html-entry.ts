@@ -13,6 +13,7 @@ export {
   acapDefaultMouseBindings,
   acapMatchesMouseConfirm,
   acapMatchesMouseSelection,
+  AcApMouseBindingError,
   acapResolveMouseBindings,
   acapResolveMouseNavigation
 } from './app/AcApMouseBindings.js'

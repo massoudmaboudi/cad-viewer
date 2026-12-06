@@ -636,6 +636,186 @@ async function openHost(
     .toEqual({ geometry: true, osnap: true })
 }
 
+test('host manages mouse bindings, gestures, dialog changes and persistence', async ({
+  page
+}) => {
+  await openHost(page, 'orbit.html')
+  const viewer = page.frameLocator('#viewer')
+  const bindings = {
+    '2d': { select: 'right', pan: 'left', confirm: 'middle' },
+    '3d': {
+      select: 'left',
+      pan: 'right',
+      confirm: 'right',
+      orbit: 'middle'
+    }
+  } as const
+  let state = success(
+    await command(page, { type: 'set-mouse-bindings', bindings })
+  )
+  expect(state.settings.mouseBindings).toEqual(bindings)
+  await command(page, { type: 'set-navigation', mode: 'select' })
+
+  const canvas = viewer.locator('#mlcad-canvas-host canvas')
+  const bounds = await canvas.boundingBox()
+  if (!bounds) throw new Error('Canvas bounds unavailable')
+  const before = success(await command(page, { type: 'get-state' })).camera
+  await page.mouse.move(
+    bounds.x + bounds.width / 2,
+    bounds.y + bounds.height / 2
+  )
+  await page.mouse.down({ button: 'left' })
+  await page.mouse.move(
+    bounds.x + bounds.width / 2 + 80,
+    bounds.y + bounds.height / 2 + 30,
+    { steps: 8 }
+  )
+  await page.mouse.up({ button: 'left' })
+  state = success(await command(page, { type: 'get-state' }))
+  expect(state.camera.centerX).not.toBeCloseTo(before.centerX)
+
+  const opened = await command(page, { type: 'mouse-settings' })
+  expect(opened).toMatchObject({
+    type: 'result',
+    ok: true,
+    outcome: 'awaiting-user'
+  })
+  const dialog = viewer.getByRole('dialog', { name: 'Mouse bindings' })
+  await expect(dialog).toBeVisible()
+  await expect(
+    dialog.locator('[data-mode="3d"][data-action="orbit"] select')
+  ).toHaveValue('middle')
+  expect(await command(page, { type: 'mouse-settings' })).toMatchObject({
+    type: 'result',
+    ok: false,
+    error: { code: 'busy' }
+  })
+  expect(
+    await command(page, { type: 'set-mouse-bindings', bindings })
+  ).toMatchObject({
+    type: 'result',
+    ok: false,
+    error: { code: 'busy' }
+  })
+  await page.evaluate(() => {
+    window.bridgeMessages.length = 0
+  })
+  await dialog
+    .locator('[data-mode="2d"][data-action="pan"] select')
+    .selectOption('middle')
+  await dialog.getByRole('button', { name: 'Save', exact: true }).click()
+  await expect(dialog).not.toBeVisible()
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.bridgeMessages.some(
+          message =>
+            message.type === 'state-changed' &&
+            message.state.settings.mouseBindings['2d'].pan === 'middle'
+        )
+      )
+    )
+    .toBe(true)
+
+  await page.reload()
+  await hello(page)
+  state = success(await command(page, { type: 'get-state' }))
+  expect(state.settings.mouseBindings['2d'].pan).toBe('middle')
+
+  await command(page, { type: 'set-mouse-bindings', bindings, persist: true })
+  await page.reload()
+  await hello(page)
+  state = success(await command(page, { type: 'get-state' }))
+  expect(state.settings.mouseBindings).toEqual(bindings)
+
+  const temporary = {
+    ...bindings,
+    '2d': { ...bindings['2d'], pan: 'middle' as const }
+  }
+  await command(page, { type: 'set-mouse-bindings', bindings: temporary })
+  await page.reload()
+  await hello(page)
+  state = success(await command(page, { type: 'get-state' }))
+  expect(state.settings.mouseBindings).toEqual(bindings)
+})
+
+test('host reports storage failure without applying mouse bindings', async ({
+  page
+}) => {
+  await page.addInitScript(() => {
+    const original = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'mlcad-html-mouse-bindings') {
+        throw new DOMException('Storage blocked', 'SecurityError')
+      }
+      return original.call(this, key, value)
+    }
+  })
+  await openHost(page)
+  const before = success(await command(page, { type: 'get-state' })).settings
+    .mouseBindings
+  const bindings = {
+    ...before,
+    '2d': { select: 'right', pan: 'left', confirm: 'middle' }
+  } as const
+  expect(
+    await command(page, { type: 'set-mouse-bindings', bindings, persist: true })
+  ).toMatchObject({
+    type: 'result',
+    ok: false,
+    error: { code: 'operation-failed' }
+  })
+  const after = success(await command(page, { type: 'get-state' })).settings
+    .mouseBindings
+  expect(after).toEqual(before)
+})
+
+test('host-applied 3D bindings control orbit and pan', async ({ page }) => {
+  await openHost(page, 'orbit.html', true)
+  const viewer = page.frameLocator('#viewer')
+  const current = success(await command(page, { type: 'get-state' })).settings
+    .mouseBindings
+  await command(page, {
+    type: 'set-mouse-bindings',
+    bindings: {
+      ...current,
+      '3d': {
+        select: 'left',
+        pan: 'right',
+        orbit: 'middle',
+        confirm: 'right'
+      }
+    }
+  })
+  await viewer.locator('[data-toolbar-item-id="orbit-3d"]').click()
+  const cube = viewer.locator('.ml-viewcube-compass__cube')
+  const projection = () =>
+    cube.evaluate(element =>
+      [...element.querySelectorAll('[data-part]')]
+        .map(part => part.getAttribute('points'))
+        .join('|')
+    )
+  const beforeOrbit = await projection()
+  const canvas = viewer.locator('#mlcad-canvas-host canvas')
+  const bounds = await canvas.boundingBox()
+  if (!bounds) throw new Error('Canvas bounds unavailable')
+  const x = bounds.x + bounds.width / 2
+  const y = bounds.y + bounds.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down({ button: 'middle' })
+  await page.mouse.move(x + 90, y + 40, { steps: 8 })
+  await page.mouse.up({ button: 'middle' })
+  await expect.poll(projection).not.toBe(beforeOrbit)
+
+  const beforePan = success(await command(page, { type: 'get-state' })).camera
+  await page.mouse.move(x, y)
+  await page.mouse.down({ button: 'right' })
+  await page.mouse.move(x + 80, y + 30, { steps: 8 })
+  await page.mouse.up({ button: 'right' })
+  const afterPan = success(await command(page, { type: 'get-state' })).camera
+  expect(afterPan.centerX).not.toBeCloseTo(beforePan.centerX)
+})
+
 test('keeps hosted exports 2D-only unless 3D navigation is enabled', async ({
   page
 }) => {

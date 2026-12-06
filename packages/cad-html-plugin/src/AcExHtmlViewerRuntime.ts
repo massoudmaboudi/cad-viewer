@@ -127,7 +127,8 @@ import { setupAcExHtmlMeasureSettings } from './AcExHtmlMeasureSettings.js'
 import { acexHtmlMouseButtons } from './AcExHtmlMouseButtons.js'
 import {
   AcExHtmlMouseSettings,
-  acexHtmlReadMouseBindings
+  acexHtmlReadMouseBindings,
+  acexHtmlWriteMouseBindings
 } from './AcExHtmlMouseSettings.js'
 import { setupAcExHtmlNavTools } from './AcExHtmlNavTools.js'
 import {
@@ -3051,6 +3052,7 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
         value => {
           mouseBindings = value
           setLeftPanForTools()
+          hostBridge?.notifyState()
         },
         enable3DNavigation
       )
@@ -3919,6 +3921,10 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
       canErase: markup?.hasSelection === true || measure?.hasSelection === true
     },
     settings: {
+      mouseBindings: {
+        '2d': { ...mouseBindings['2d'] },
+        '3d': { ...mouseBindings['3d'] }
+      },
       theme: toolbarHandlers.getTheme(),
       locale: i18n.locale,
       simulatedMouse: acexIsSimulatedMouseEnabled(),
@@ -4171,6 +4177,30 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
     switch (command.type) {
       case 'get-state':
         return
+      case 'mouse-settings':
+        if (AcExHtmlMouseSettings.isOpen) {
+          throw new AcExHtmlHostBridgeError(
+            'busy',
+            'Mouse settings are being edited'
+          )
+        }
+        toolbarHandlers.openMouseBindings()
+        return 'awaiting-user'
+      case 'set-mouse-bindings':
+        if (AcExHtmlMouseSettings.isOpen) {
+          throw new AcExHtmlHostBridgeError(
+            'busy',
+            'Mouse settings are being edited'
+          )
+        }
+        if (command.persist) acexHtmlWriteMouseBindings(command.bindings)
+        mouseBindings = {
+          '2d': { ...command.bindings['2d'] },
+          '3d': { ...command.bindings['3d'] }
+        }
+        setLeftPanForTools()
+        hostBridge?.notifyState()
+        break
       case 'set-camera': {
         requireGeometry()
         if ('position' in command) {

@@ -14,6 +14,7 @@ export {
   ACED_TOUCH_POINT_MOVE_CANCEL_PX,
   AcEdOpenMode,
   AcApI18n,
+  AcApMouseBindingError,
   AcApViewCubeCompassController,
   AcApViewCubeCompassOverlay,
   AcUiAciColorDialog,
