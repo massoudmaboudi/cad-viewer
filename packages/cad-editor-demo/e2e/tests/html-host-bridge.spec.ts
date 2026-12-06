@@ -1862,15 +1862,13 @@ test('applies reciprocal zoom steps in 2D and 3D', async ({ page }) => {
   expect(state.camera.zoom).toBeCloseTo(initial3D)
 })
 
-test('RGB backgrounds preserve contrasting ink across layouts and chunks', async ({
-  page
-}) => {
+async function checkRgbBackgrounds(page: Page) {
   await openHost(page, 'space.html')
   const canvas = page
     .frameLocator('#viewer')
     .locator('#mlcad-canvas-host canvas')
   const pixels = async () => {
-    const image = (await canvas.screenshot()).toString('base64')
+    const image = (await canvas.screenshot({ scale: 'css' })).toString('base64')
     return page.evaluate(async source => {
       const picture = new Image()
       picture.src = `data:image/png;base64,${source}`
@@ -1884,36 +1882,63 @@ test('RGB backgrounds preserve contrasting ink across layouts and chunks', async
       const data = context.getImageData(0, 0, probe.width, probe.height).data
       let black = 0
       let white = 0
+      const corner = [data[0]!, data[1]!, data[2]!]
+      // Resampling thin lines can blend their colors with the background.
       for (let i = 0; i < data.length; i += 4) {
-        if (data[i] < 30 && data[i + 1] < 30 && data[i + 2] < 30) black++
-        if (data[i] > 225 && data[i + 1] > 225 && data[i + 2] > 225) white++
+        if (
+          data[i]! < corner[0]! - 40 &&
+          data[i + 1]! < corner[1]! - 40 &&
+          data[i + 2]! < corner[2]! - 40
+        )
+          black++
+        if (
+          data[i]! > corner[0]! + 40 &&
+          data[i + 1]! > corner[1]! + 40 &&
+          data[i + 2]! > corner[2]! + 40
+        )
+          white++
       }
-      return { black, white, corner: [data[0], data[1], data[2]] }
+      return { black, white, corner }
     }, image)
   }
+  const expectInk = async (background: number[], ink: 'black' | 'white') => {
+    await expect
+      .poll(async () => {
+        const result = await pixels()
+        return result.corner.every((value, i) => value === background[i])
+          ? result[ink]
+          : 0
+      })
+      .toBeGreaterThan(10)
+  }
+  await expect
+    .poll(() => lifecycle(page))
+    .toMatchObject({ stage: 'initial-scene-ready', failure: null })
   let state = success(
     await command(page, { type: 'set-background', color: '#000000' })
   )
   expect(state.settings.backgroundColor).toBe('#000000')
-  expect((await pixels()).white).toBeGreaterThan(10)
+  await expectInk([0, 0, 0], 'white')
+  success(await command(page, { type: 'set-layer', name: '0', visible: false }))
+  await expect.poll(async () => (await pixels()).white).toBe(0)
+  success(await command(page, { type: 'set-layer', name: '0', visible: true }))
+  await expectInk([0, 0, 0], 'white')
 
   state = success(
     await command(page, { type: 'set-background', color: '#FFFFFF' })
   )
   expect(state.settings.backgroundColor).toBe('#FFFFFF')
-  expect((await pixels()).black).toBeGreaterThan(10)
+  await expectInk([255, 255, 255], 'black')
 
   state = success(
     await command(page, { type: 'set-background', color: '#808080' })
   )
   expect(state.settings.backgroundColor).toBe('#808080')
-  const grey = await pixels()
-  expect(grey.corner).toEqual([128, 128, 128])
-  expect(grey.black).toBeGreaterThan(10)
+  await expectInk([128, 128, 128], 'black')
 
   state = success(await command(page, { type: 'set-layout', id: 'paper' }))
   expect(state.settings.backgroundColor).toBe('#808080')
-  expect((await pixels()).black).toBeGreaterThan(10)
+  await expectInk([128, 128, 128], 'black')
   state = success(await command(page, { type: 'set-background', color: null }))
   expect(state.settings.backgroundOverride).toBeNull()
   expect(state.settings.backgroundColor).toBe('#FFFFFF')
@@ -1923,11 +1948,29 @@ test('RGB backgrounds preserve contrasting ink across layouts and chunks', async
     await command(page, { type: 'set-background', color: '#193F7A' })
   )
   expect(state.settings.backgroundColor).toBe('#193F7A')
-  expect((await pixels()).white).toBeGreaterThan(10)
+  await expectInk([25, 63, 122], 'white')
 
   await openHost(page, 'multi/viewer.html')
+  await expect
+    .poll(() => lifecycle(page))
+    .toMatchObject({ stage: 'initial-scene-ready', failure: null })
   await command(page, { type: 'set-background', color: '#808080' })
   state = success(await command(page, { type: 'set-layout', id: 'paper' }))
   expect(state.settings.backgroundColor).toBe('#808080')
-  expect((await pixels()).black).toBeGreaterThan(10)
+  await expectInk([128, 128, 128], 'black')
+}
+
+test('RGB backgrounds preserve contrasting ink across layouts and chunks', async ({
+  page
+}) => {
+  await checkRgbBackgrounds(page)
+})
+
+test.describe('high-DPI', () => {
+  test.use({ deviceScaleFactor: 2 })
+  test('RGB backgrounds preserve contrasting ink across layouts and chunks', async ({
+    page
+  }) => {
+    await checkRgbBackgrounds(page)
+  })
 })
