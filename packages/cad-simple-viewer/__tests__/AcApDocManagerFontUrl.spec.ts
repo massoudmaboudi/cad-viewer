@@ -127,7 +127,9 @@ jest.mock('../src/app/AcApProgress', () => ({
   AcApProgress: jest.fn().mockImplementation(() => ({
     hide: jest.fn(),
     show: jest.fn(),
-    setMessage: jest.fn()
+    setMessage: jest.fn(),
+    setOverlayColor: jest.fn(),
+    setPointerEventsBlocked: jest.fn()
   }))
 }))
 
@@ -355,6 +357,10 @@ jest.mock('@mlightcad/data-model', () => ({
     instance: {
       register: jest.fn()
     }
+  },
+  AcDbRenderingCache: {
+    profiling: false,
+    resetProfile: jest.fn()
   },
   AcDbFileType: {
     DXF: 'DXF',

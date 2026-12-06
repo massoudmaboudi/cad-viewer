@@ -1,9 +1,16 @@
-// @ts-nocheck
+import type { AcDbProgressdEventArgs } from '@mlightcad/data-model'
+
 const mockProgressInstances: Array<{
   hide: jest.Mock
   show: jest.Mock
   setMessage: jest.Mock
+  setHost: jest.Mock
+  setOverlayColor: jest.Mock
+  setPointerEventsBlocked: jest.Mock
 }> = []
+
+const createDatabase = (): AcDbProgressdEventArgs['database'] =>
+  ({}) as AcDbProgressdEventArgs['database']
 
 const mockEventBusEmit = jest.fn()
 const mockYieldForPaint = jest.fn(() => Promise.resolve())
@@ -75,6 +82,8 @@ describe('AcApOpenFileProgressController', () => {
     hide: jest.Mock
     show: jest.Mock
     setMessage: jest.Mock
+    setHost: jest.Mock
+    setOverlayColor: jest.Mock
     setPointerEventsBlocked: jest.Mock
   }
 
@@ -90,134 +99,8 @@ describe('AcApOpenFileProgressController', () => {
     progress.setPointerEventsBlocked.mockClear()
   })
 
-  it('reports actual visibility changes with their open operation', async () => {
-    const database = {}
-    const onVisibility = jest.fn()
-    controller.setOnVisibilityChanged(onVisibility)
-    controller.reset(database)
-    await controller.beginOpen(database)
-    expect(onVisibility).toHaveBeenLastCalledWith({
-      database,
-      operationId: 1,
-      visible: true,
-      transition: 'shown'
-    })
-
-    controller.handle({
-      database,
-      percentage: 100,
-      stage: 'CONVERSION',
-      subStage: 'END',
-      subStageStatus: 'END'
-    })
-    controller.handle({
-      database,
-      percentage: 100,
-      stage: 'FETCH_FILE',
-      subStageStatus: 'END'
-    })
-    expect(onVisibility).toHaveBeenCalledTimes(2)
-    expect(onVisibility).toHaveBeenLastCalledWith({
-      database,
-      operationId: 1,
-      visible: false,
-      transition: 'hidden'
-    })
-  })
-
-  it('associates a continuous overlay with the next open and reports errors as hidden, not ready', async () => {
-    const first = {}
-    const second = {}
-    const onVisibility = jest.fn()
-    controller.setOnVisibilityChanged(onVisibility)
-    controller.reset(first)
-    await controller.beginOpen(first)
-    controller.reset(second)
-    await controller.beginOpen(second)
-    expect(onVisibility).toHaveBeenLastCalledWith({
-      database: second,
-      operationId: 2,
-      visible: true,
-      transition: 'continued'
-    })
-
-    controller.handle({
-      database: first,
-      percentage: 100,
-      stage: 'FETCH_FILE',
-      subStageStatus: 'ERROR'
-    })
-    expect(onVisibility).toHaveBeenCalledTimes(2)
-
-    controller.handle({
-      database: second,
-      percentage: 100,
-      stage: 'FETCH_FILE',
-      subStageStatus: 'ERROR'
-    })
-    expect(onVisibility).toHaveBeenLastCalledWith({
-      database: second,
-      operationId: 2,
-      visible: false,
-      transition: 'hidden'
-    })
-    expect(onVisibility).toHaveBeenCalledTimes(3)
-  })
-
-  it('hides the progressive overlay at conversion end without a scene-idle wait', async () => {
-    const database = {}
-    const onVisibility = jest.fn()
-    controller.setOnVisibilityChanged(onVisibility)
-    controller.setSceneBusyGate(() => true)
-    controller.setSeeThroughOverlay(true)
-    controller.reset(database)
-    await controller.beginOpen(database)
-    controller.handle({
-      database,
-      percentage: 100,
-      stage: 'CONVERSION',
-      subStage: 'END',
-      subStageStatus: 'END'
-    })
-    expect(onVisibility).toHaveBeenLastCalledWith({
-      database,
-      operationId: 1,
-      visible: false,
-      transition: 'hidden'
-    })
-  })
-
-  it('reports hiding only after the non-progressive scene gate clears', async () => {
-    jest.useFakeTimers()
-    try {
-      const database = {}
-      let busy = true
-      const onVisibility = jest.fn()
-      controller.setOnVisibilityChanged(onVisibility)
-      controller.setSceneBusyGate(() => busy)
-      controller.reset(database)
-      await controller.beginOpen(database)
-      controller.handle({
-        database,
-        percentage: 100,
-        stage: 'CONVERSION',
-        subStage: 'END',
-        subStageStatus: 'END'
-      })
-      jest.advanceTimersByTime(200)
-      expect(onVisibility).toHaveBeenCalledTimes(1)
-      busy = false
-      jest.advanceTimersByTime(100)
-      expect(onVisibility).toHaveBeenLastCalledWith(
-        expect.objectContaining({ visible: false, transition: 'hidden' })
-      )
-    } finally {
-      jest.useRealTimers()
-    }
-  })
-
   it('emits normalized monotonic open-file progress', () => {
-    const database = {}
+    const database = createDatabase()
 
     const first = controller.handle({
       database,
@@ -234,15 +117,53 @@ describe('AcApOpenFileProgressController', () => {
 
     expect(first.percentage).toBe(40)
     expect(second.percentage).toBe(40)
-    expect(mockEventBusEmit).toHaveBeenLastCalledWith(
-      'open-file-progress',
-      second
-    )
+    expect(mockEventBusEmit).toHaveBeenLastCalledWith('open-file-progress', {
+      ...second,
+      operationId: 0
+    })
     expect(progress.show).toHaveBeenCalled()
   })
 
+  it('tags progress with the current operation and ignores a different database', () => {
+    const firstDatabase = createDatabase()
+    const secondDatabase = createDatabase()
+    const firstOperationId = controller.reset(firstDatabase)
+
+    controller.handle({
+      database: firstDatabase,
+      percentage: 10,
+      stage: 'CONVERSION',
+      subStageStatus: 'IN-PROGRESS'
+    })
+    expect(mockEventBusEmit).toHaveBeenLastCalledWith(
+      'open-file-progress',
+      expect.objectContaining({ operationId: firstOperationId })
+    )
+
+    const secondOperationId = controller.reset(secondDatabase)
+    mockEventBusEmit.mockClear()
+    controller.handle({
+      database: firstDatabase,
+      percentage: 20,
+      stage: 'CONVERSION',
+      subStageStatus: 'IN-PROGRESS'
+    })
+    expect(mockEventBusEmit).not.toHaveBeenCalled()
+
+    controller.handle({
+      database: secondDatabase,
+      percentage: 20,
+      stage: 'CONVERSION',
+      subStageStatus: 'IN-PROGRESS'
+    })
+    expect(mockEventBusEmit).toHaveBeenLastCalledWith(
+      'open-file-progress',
+      expect.objectContaining({ operationId: secondOperationId })
+    )
+  })
+
   it('resets peak percentage when moving from FETCH_FILE to CONVERSION', () => {
-    const database = {}
+    const database = createDatabase()
 
     controller.handle({
       database,
@@ -266,7 +187,7 @@ describe('AcApOpenFileProgressController', () => {
   })
 
   it('does not flash the overlay between leading FETCH_FILE END and CONVERSION', () => {
-    const database = {}
+    const database = createDatabase()
 
     controller.handle({
       database,
@@ -294,7 +215,7 @@ describe('AcApOpenFileProgressController', () => {
 
   it('hides the overlay when open-file progress completes', () => {
     controller.handle({
-      database: {},
+      database: createDatabase(),
       percentage: 100,
       stage: 'CONVERSION',
       subStage: 'END',
@@ -306,7 +227,7 @@ describe('AcApOpenFileProgressController', () => {
 
   it('hides on trailing FETCH_FILE END after conversion has ended', () => {
     controller.handle({
-      database: {},
+      database: createDatabase(),
       percentage: 100,
       stage: 'CONVERSION',
       subStage: 'END',
@@ -315,7 +236,7 @@ describe('AcApOpenFileProgressController', () => {
     progress.hide.mockClear()
 
     controller.handle({
-      database: {},
+      database: createDatabase(),
       percentage: 100,
       stage: 'FETCH_FILE',
       subStageStatus: 'END'
@@ -325,7 +246,7 @@ describe('AcApOpenFileProgressController', () => {
   })
 
   it('reset clears tracked progress state', () => {
-    const database = {}
+    const database = createDatabase()
 
     controller.handle({
       database,
@@ -346,7 +267,7 @@ describe('AcApOpenFileProgressController', () => {
   })
 
   it('beginOpen shows the overlay and yields for paint', async () => {
-    await controller.beginOpen({})
+    await controller.beginOpen(createDatabase())
 
     expect(progress.show).toHaveBeenCalled()
     expect(mockYieldForPaint).toHaveBeenCalled()
@@ -362,7 +283,7 @@ describe('AcApOpenFileProgressController', () => {
   })
 
   it('dedupes overlay show/setMessage while still emitting every progress event', () => {
-    const database = {}
+    const database = createDatabase()
 
     controller.handle({
       database,
@@ -393,7 +314,7 @@ describe('AcApOpenFileProgressController', () => {
   })
 
   it('updates overlay message when the conversion sub-stage changes', () => {
-    const database = {}
+    const database = createDatabase()
 
     controller.handle({
       database,
@@ -410,8 +331,14 @@ describe('AcApOpenFileProgressController', () => {
       subStageStatus: 'START'
     })
 
-    expect(progress.setMessage).toHaveBeenNthCalledWith(1, 'main.progress.parse')
-    expect(progress.setMessage).toHaveBeenNthCalledWith(2, 'main.progress.style')
+    expect(progress.setMessage).toHaveBeenNthCalledWith(
+      1,
+      'main.progress.parse'
+    )
+    expect(progress.setMessage).toHaveBeenNthCalledWith(
+      2,
+      'main.progress.style'
+    )
     expect(progress.show).toHaveBeenCalledTimes(1)
   })
 
@@ -421,7 +348,7 @@ describe('AcApOpenFileProgressController', () => {
     controller.setSceneBusyGate(() => busy)
 
     controller.handle({
-      database: {},
+      database: createDatabase(),
       percentage: 100,
       stage: 'CONVERSION',
       subStage: 'END',
@@ -451,7 +378,7 @@ describe('AcApOpenFileProgressController', () => {
     controller.setSceneBusyGate(() => true)
 
     controller.handle({
-      database: {},
+      database: createDatabase(),
       percentage: 5,
       stage: 'CONVERSION',
       subStage: 'PARSE',
@@ -461,7 +388,7 @@ describe('AcApOpenFileProgressController', () => {
     expect(progress.setPointerEventsBlocked).toHaveBeenCalledWith(true)
 
     controller.handle({
-      database: {},
+      database: createDatabase(),
       percentage: 40,
       stage: 'CONVERSION',
       subStage: 'ENTITY',
@@ -472,7 +399,7 @@ describe('AcApOpenFileProgressController', () => {
     expect(onHidden).not.toHaveBeenCalled()
 
     controller.handle({
-      database: {},
+      database: createDatabase(),
       percentage: 100,
       stage: 'CONVERSION',
       subStage: 'END',
@@ -491,7 +418,7 @@ describe('AcApOpenFileProgressController', () => {
     controller.setSceneBusyGate(() => busy)
 
     controller.handle({
-      database: {},
+      database: createDatabase(),
       percentage: 100,
       stage: 'CONVERSION',
       subStage: 'END',

@@ -6,6 +6,12 @@ title: 'Release Upgrade Notes'
 
 This page records public API and module-level upgrade changes for `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor`, and related packages, organized by release. For how to move the whole package set to a target version, see the [Synchronized Upgrade Guide](./upgrade-guide).
 
+## Latest (unreleased)
+
+::: info Live viewer document-read event and open correlation
+`AcApDocManager.events.documentRead` fires after a successful read or recoverable partial read and before post-read layout setup. Its `recoveredPartialContent` flag distinguishes recovered data from a fully successful read. The `documentToBeOpened`, `documentRead`, and corresponding `documentActivated` payloads include an `operationId`; `open-file-progress` carries the progress controller's current ID. Progress is filtered by database, not by an operation token, so concurrent opens that reuse the same database are not unambiguously correlated. This is not a scene-ready signal; the live viewer does not expose a public open-overlay visibility or initial-scene-ready event in this change. Do not infer success or readiness from spinner visibility.
+:::
+
 ## 1.8.3: Options, PICKBOX, and default navigation quality
 
 ::: info Optional unbranded open-file progress

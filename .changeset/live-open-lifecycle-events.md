@@ -2,4 +2,4 @@
 '@mlightcad/cad-simple-viewer': minor
 ---
 
-Expose pre-layout document-read and open-overlay visibility events for live viewer hosts.
+Expose pre-layout document-read events and operation IDs for live open events.
