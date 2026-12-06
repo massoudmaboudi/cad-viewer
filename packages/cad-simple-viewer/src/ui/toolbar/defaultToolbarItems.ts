@@ -55,6 +55,7 @@ import {
   ICON_THEME_DARK,
   ICON_THEME_LIGHT,
   ICON_TOOLBAR_PLACEMENT,
+  ICON_VIEW_CUBE_COMPASS,
   ICON_ZOOM_EXTENT,
   ICON_ZOOM_ORIGINAL,
   ICON_ZOOM_SMART,
@@ -217,6 +218,28 @@ function acuiCreateSimulatedMouseToolbarItem(): AcUiToolbarItem {
       off: {
         label: 'toolbar.simulatedMouseOff',
         icon: ICON_SIMULATED_MOUSE,
+        action: toggle
+      }
+    }
+  }
+}
+
+function acuiCreateViewCubeToolbarItem(): AcUiToolbarItem {
+  const toggle = () =>
+    AcApSettingManager.instance.toggle('isShowViewCubeCompass')
+  return {
+    id: 'viewcube-compass',
+    requiresDocument: false,
+    toggle: {
+      getValue: () => AcApSettingManager.instance.isShowViewCubeCompass,
+      on: {
+        label: 'toolbar.viewCubeCompassHide',
+        icon: ICON_VIEW_CUBE_COMPASS,
+        action: toggle
+      },
+      off: {
+        label: 'toolbar.viewCubeCompassShow',
+        icon: ICON_VIEW_CUBE_COMPASS,
         action: toggle
       }
     }
@@ -520,6 +543,7 @@ export function acuiCreateSettingsToolbarItem(
     childrenUi: 'toolbar',
     children: [
       acuiCreateSimulatedMouseToolbarItem(),
+      acuiCreateViewCubeToolbarItem(),
       acuiCreateToolbarPlacementItem(context),
       acuiCreateThemeToolbarItem(context),
       {
