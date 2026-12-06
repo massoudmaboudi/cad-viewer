@@ -146,15 +146,26 @@ function acuiCreateToolbarLocaleItem(
   context?: AcUiDefaultToolbarContext
 ): AcUiToolbarItem {
   const current = context?.getLocale() ?? 'en'
+  const choices = context?.localeChoices ?? TOOLBAR_LOCALES
+  if (
+    choices.length === 0 ||
+    new Set(choices).size !== choices.length ||
+    choices.some(locale => !TOOLBAR_LOCALES.includes(locale))
+  ) {
+    throw new Error('Locale choices must contain distinct supported locales')
+  }
+  const currentIsOffered = choices.includes(current)
   return {
     id: 'locale',
     label: 'toolbar.locale',
-    icon: ICON_LANGUAGE,
+    icon: currentIsOffered
+      ? ICON_LANGUAGE
+      : localeBadgeIcon(LOCALE_BADGES[current]),
     requiresDocument: false,
     childrenUi: 'toolbar',
-    childIcon: 'selected',
+    childIcon: currentIsOffered ? 'selected' : undefined,
     selectedChildId: `locale-${current}`,
-    children: TOOLBAR_LOCALES.map(locale => ({
+    children: choices.map(locale => ({
       id: `locale-${locale}`,
       label: LOCALE_LABELS[locale],
       icon: localeBadgeIcon(LOCALE_BADGES[locale]),

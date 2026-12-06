@@ -872,6 +872,7 @@ export class AcApSimpleUiChrome {
       setTheme: (theme: AcEdUiTheme) => this.themeSync?.setTheme(theme),
       getLocale: () => AcApI18n.currentLocale,
       setLocale: (locale: AcApLocale) => this.setLocale(locale),
+      localeChoices: this.options.localeChoices,
       getPlacement: () => this.toolbarPlacement,
       setPlacement: (placement: AcUiToolbarPlacement) => {
         this.applyToolbarPlacement(placement)

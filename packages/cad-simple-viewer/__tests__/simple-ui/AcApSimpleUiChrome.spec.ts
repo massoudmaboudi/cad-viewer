@@ -140,6 +140,43 @@ describe('AcApSimpleUiChrome', () => {
     document.getElementById('ml-ex-ui-styles')?.remove()
   })
 
+  it.each(['desktop', 'phone'] as const)(
+    'limits the %s language picker without removing other locales',
+    layout => {
+      const { host } = createHostTree()
+      const { chrome, commandManager } = loadChrome({
+        host,
+        layout,
+        localeChoices: ['en', 'ja'],
+        toolbar: { items: [acuiToolbarPreset('locale')] },
+        layouts: {
+          phone: { toolbar: { items: [acuiToolbarPreset('locale')] } }
+        }
+      })
+
+      host
+        .querySelector<HTMLButtonElement>('[data-toolbar-item-id="locale"]')
+        ?.click()
+
+      expect(
+        host.querySelector('[data-toolbar-item-id="locale-en"]')
+      ).not.toBeNull()
+      expect(
+        host.querySelector('[data-toolbar-item-id="locale-ja"]')
+      ).not.toBeNull()
+      expect(
+        host.querySelector('[data-toolbar-item-id="locale-zh"]')
+      ).toBeNull()
+      chrome.dispose(commandManager)
+    }
+  )
+
+  it('rejects empty or repeated language choices', () => {
+    const { host } = createHostTree()
+    expect(() => loadChrome({ host, localeChoices: [] })).toThrow()
+    expect(() => loadChrome({ host, localeChoices: ['en', 'en'] })).toThrow()
+  })
+
   it('loads layer UI in the dock panel on startup', () => {
     const { host } = createHostTree()
     const { chrome } = loadChrome({

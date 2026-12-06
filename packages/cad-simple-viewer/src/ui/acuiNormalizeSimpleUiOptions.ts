@@ -2,7 +2,7 @@ import type { AcUiSimpleUiOptions } from './AcUiSimpleUiOptions.js'
 
 /** Resolved chrome options with explicit defaults for nested sections. */
 export type AcUiNormalizedSimpleUiOptions = Required<
-  Omit<AcUiSimpleUiOptions, 'host' | 'locale'>
+  Omit<AcUiSimpleUiOptions, 'host' | 'locale' | 'localeChoices'>
 > & {
   host?: HTMLElement
   /** Whether the dock panel shell should be created on load. */

@@ -654,6 +654,27 @@ describe('default toolbar items', () => {
     expect(locale?.children?.[0]?.icon).toContain('ml-ex-ui-locale-badge')
     expect(locale?.children?.[0]?.icon).toContain('EN')
   })
+
+  it('shows the current locale even when it is absent from the picker', () => {
+    const items = acuiCreateDefaultToolbarItems({
+      getTheme: () => 'light',
+      setTheme: () => undefined,
+      getLocale: () => 'zh',
+      setLocale: () => undefined,
+      getPlacement: () => 'right',
+      setPlacement: () => undefined,
+      localeChoices: ['en', 'ja']
+    })
+    const settings = items.find(item => item.id === 'settings')
+    const locale = settings?.children?.find(child => child.id === 'locale')
+
+    expect(locale?.children?.map(child => child.id)).toEqual([
+      'locale-en',
+      'locale-ja'
+    ])
+    expect(locale?.childIcon).toBeUndefined()
+    expect(locale?.icon).toContain('>中<')
+  })
 })
 
 describe('parent toolbar display', () => {
