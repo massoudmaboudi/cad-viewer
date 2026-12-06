@@ -1415,6 +1415,11 @@ export abstract class AcEdBaseView {
    * Whether idle pointer movement detects and highlights CAD entities and
    * emits hover details. Disabling it clears existing hover state without
    * affecting selection or command previews. Default is `true`.
+   *
+   * Idle hover still requires {@link entitySelectionEnabled} and selection
+   * mode. Prefer this over {@link entitySelectionEnabled} when selection
+   * must stay available. Hiding only the entity-info card is a separate
+   * setting (`isShowEntityInfo`) and does not stop picks or highlighting.
    */
   get entityHoverEnabled(): boolean {
     return this._hoverController.enabled
@@ -1424,9 +1429,12 @@ export abstract class AcEdBaseView {
   }
 
   /**
-   * Whether CAD entities can be selected and hover-highlighted.
+   * Whether CAD entities can be selected. When false, idle hover is also
+   * suppressed and both hover state and the selection set are cleared.
    *
-   * Markup / review overlays are unaffected. Default is `true`.
+   * To disable hover only (keep click selection, pan, and commands), use
+   * {@link entityHoverEnabled} instead. Markup / review overlays are
+   * unaffected. Default is `true`.
    */
   get entitySelectionEnabled() {
     return this._entitySelectionEnabled

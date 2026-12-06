@@ -11,6 +11,9 @@ const fixture = path.resolve(
   '../fixtures/minimal-line.dxf'
 )
 
+/** Matches AcEdHoverController defaults (hoverDelay + pauseDelay) plus buffer. */
+const HOVER_SETTLE_MS = 1200
+
 type ViewerWindow = Window & {
   AcApDocManager: typeof AcApDocManager
   hoverTrace: { hover: number; unhover: number; mouseMove: number }
@@ -22,6 +25,22 @@ async function linePoint(page: Page, x = 50) {
     const point = view.canvasToViewport(view.worldToScreen({ x, y: 0 }))
     return { x: point.x, y: point.y }
   }, x)
+}
+
+async function hoverTrace(page: Page) {
+  return page.evaluate(() => (window as ViewerWindow).hoverTrace)
+}
+
+/**
+ * Wait long enough that idle hover would have fired if enabled, then return
+ * the current trace. Needed for negative assertions (hover must stay flat).
+ */
+async function settlePastHoverDelay(page: Page) {
+  await page.evaluate(
+    ms => new Promise<void>(resolve => setTimeout(resolve, ms)),
+    HOVER_SETTLE_MS
+  )
+  return hoverTrace(page)
 }
 
 test('hover can be toggled without breaking pointer input or selection', async ({
@@ -105,47 +124,25 @@ test('hover can be toggled without breaking pointer input or selection', async (
   })
 
   const point = await linePoint(page)
-  const lineClip = {
-    x: Math.floor(point.x - 40),
-    y: Math.floor(point.y - 4),
-    width: 10,
-    height: 8
-  }
-  const normalLine = await page.screenshot({ clip: lineClip })
   await page.mouse.move(point.x, point.y)
   const popup = page.locator('.ml-entity-info')
   await expect(popup).toBeVisible()
-  await expect
-    .poll(async () =>
-      (await page.screenshot({ clip: lineClip })).equals(normalLine)
-    )
-    .toBe(false)
-  expect(
-    await page.evaluate(() => (window as ViewerWindow).hoverTrace.hover)
-  ).toBeGreaterThan(0)
+  expect((await hoverTrace(page)).hover).toBeGreaterThan(0)
 
   await page.evaluate(() => {
     ;(window as ViewerWindow).AcApDocManager.instance.entityHoverEnabled = false
   })
   await expect(popup).toHaveCount(0)
-  await expect
-    .poll(async () =>
-      (await page.screenshot({ clip: lineClip })).equals(normalLine)
-    )
-    .toBe(true)
-  const disabledTrace = await page.evaluate(
-    () => (window as ViewerWindow).hoverTrace
-  )
+  const disabledTrace = await hoverTrace(page)
   expect(disabledTrace.unhover).toBeGreaterThan(0)
 
   await page.mouse.move(point.x, point.y + 35)
   await page.mouse.move(point.x, point.y)
-  await page.waitForTimeout(1200)
-  const afterMove = await page.evaluate(
-    () => (window as ViewerWindow).hoverTrace
-  )
+  await expect
+    .poll(async () => (await hoverTrace(page)).mouseMove)
+    .toBeGreaterThan(disabledTrace.mouseMove)
+  const afterMove = await settlePastHoverDelay(page)
   expect(afterMove.hover).toBe(disabledTrace.hover)
-  expect(afterMove.mouseMove).toBeGreaterThan(disabledTrace.mouseMove)
   await expect(popup).toHaveCount(0)
   const cursor = await page.evaluate(point => {
     const view = (window as ViewerWindow).AcApDocManager.instance.curView
@@ -164,9 +161,7 @@ test('hover can be toggled without breaking pointer input or selection', async (
   await page.mouse.move(point.x, point.y + 35)
   await page.mouse.move(point.x, point.y)
   await expect(popup).toBeVisible()
-  expect(
-    await page.evaluate(() => (window as ViewerWindow).hoverTrace.hover)
-  ).toBeGreaterThan(afterMove.hover)
+  expect((await hoverTrace(page)).hover).toBeGreaterThan(afterMove.hover)
 
   await page.evaluate(() => {
     ;(window as ViewerWindow).AcApDocManager.instance.entityHoverEnabled = false

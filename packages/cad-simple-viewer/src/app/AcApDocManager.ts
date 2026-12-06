@@ -488,6 +488,8 @@ export interface AcApDocManagerOptions {
    * Whether idle pointer movement detects and highlights CAD entities and
    * emits hover details. Selection and command previews remain available.
    * Defaults to `true`; change it later via {@link AcApDocManager.entityHoverEnabled}.
+   * Orthogonal to `isShowEntityInfo` (card visibility only) and narrower
+   * than view `entitySelectionEnabled` (selection and hover together).
    */
   entityHoverEnabled?: boolean
 
@@ -1109,6 +1111,10 @@ export class AcApDocManager {
    * Whether idle pointer hover detection is enabled in all viewer panes.
    * Disabling it clears active hover highlights and details without changing
    * selection. Newly created split views inherit this value.
+   *
+   * Mirrors {@link AcEdBaseView.entityHoverEnabled} on every pane. View-level
+   * {@link AcEdBaseView.entitySelectionEnabled} still gates both selection and
+   * hover when turned off.
    */
   get entityHoverEnabled(): boolean {
     return this._mainView.entityHoverEnabled
