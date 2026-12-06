@@ -19,9 +19,13 @@ const pluginManagerPath = resolve(
 function preserveRuntimePluginImport(): PluginOption {
   return {
     name: 'preserve-runtime-plugin-import',
+    // Run after Vite's esbuild minify so restored magic comments are not
+    // stripped again by a later renderChunk hook.
+    enforce: 'post',
     renderDynamicImport({ moduleId, targetModuleId }) {
       if (
-        moduleId.replace(/\\/g, '/') !== pluginManagerPath ||
+        moduleId.replace(/\\/g, '/').toLowerCase() !==
+          pluginManagerPath.toLowerCase() ||
         targetModuleId
       ) {
         return null
