@@ -2,13 +2,49 @@ import { resolve } from 'path'
 import peerDepsExternal from 'rollup-plugin-peer-deps-external'
 import { defineConfig, PluginOption } from 'vite'
 import { viteStaticCopy } from 'vite-plugin-static-copy'
-import { createLibEntryFileName } from '../vite-config/pluginRollupOutput'
+
 import {
   MTEXT_RENDERER_PACKAGE,
   MTEXT_RENDERER_WORKER_FILE
 } from '../../tools/worker-assets.mjs'
+import { createLibEntryFileName } from '../vite-config/pluginRollupOutput'
 
 const packageId = 'cad-simple-viewer'
+const runtimeImportMarker = '__acapRuntimePluginImport__'
+const pluginManagerPath = resolve(
+  __dirname,
+  'src/plugin/AcApPluginManager.ts'
+).replace(/\\/g, '/')
+
+function preserveRuntimePluginImport(): PluginOption {
+  return {
+    name: 'preserve-runtime-plugin-import',
+    renderDynamicImport({ moduleId, targetModuleId }) {
+      if (
+        moduleId.replace(/\\/g, '/') !== pluginManagerPath ||
+        targetModuleId
+      ) {
+        return null
+      }
+      return { left: `${runtimeImportMarker}(`, right: ')' }
+    },
+    renderChunk: {
+      order: 'post',
+      handler(code) {
+        const marker = `${runtimeImportMarker}(`
+        if (!code.includes(marker)) return null
+        // Rollup and the library minifier otherwise strip these consumer hints.
+        return {
+          code: code.replaceAll(
+            marker,
+            'import(/* @vite-ignore */ /* webpackIgnore: true */ '
+          ),
+          map: null
+        }
+      }
+    }
+  }
+}
 
 export default defineConfig({
   build: {
@@ -32,6 +68,7 @@ export default defineConfig({
     }
   },
   plugins: [
+    preserveRuntimePluginImport(),
     peerDepsExternal() as PluginOption,
     viteStaticCopy({
       targets: [
