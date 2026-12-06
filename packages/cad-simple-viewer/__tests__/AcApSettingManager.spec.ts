@@ -127,6 +127,41 @@ describe('AcApSettingManager layers', () => {
     expect(AcApSettingManager.instance.get('mouseBindings')).toEqual(bindings)
   })
 
+  it('preserves default touch navigation and stores independent 3D choices', () => {
+    const settings = AcApSettingManager.instance
+    expect(settings.get('touchNavigation3d')).toEqual({
+      oneFinger: 'rotate',
+      twoFinger: 'dolly-pan'
+    })
+    const custom = { oneFinger: 'pan', twoFinger: 'dolly-rotate' } as const
+    settings.set('touchNavigation3d', custom)
+    AcApSettingManager.resetInstanceForTesting()
+    expect(AcApSettingManager.instance.get('touchNavigation3d')).toEqual(custom)
+  })
+
+  it('rejects invalid touch choices and discards malformed saved values', () => {
+    ls.setItem(
+      'settings',
+      JSON.stringify({
+        isShowStats: true,
+        touchNavigation3d: { oneFinger: 'invalid', twoFinger: 'dolly-pan' }
+      })
+    )
+    const settings = AcApSettingManager.instance
+    expect(settings.get('touchNavigation3d')).toEqual({
+      oneFinger: 'rotate',
+      twoFinger: 'dolly-pan'
+    })
+    expect(settings.isShowStats).toBe(true)
+    expect(JSON.parse(ls.getItem('settings')!)).toEqual({ isShowStats: true })
+    expect(() =>
+      settings.set('touchNavigation3d', {
+        oneFinger: 'pan',
+        twoFinger: 'invalid'
+      } as never)
+    ).toThrow(/touch/i)
+  })
+
   it('lets saved and session mouse bindings override host defaults', () => {
     const host = acapResolveMouseBindings({
       '2d': { pan: 'right' }

@@ -11,6 +11,12 @@ import {
   AcApMouseBindings,
   acapResolveMouseBindings
 } from './AcApMouseBindings.js'
+import {
+  acapDefaultTouchNavigation3d,
+  acapResolveTouchNavigation3d,
+  type AcApTouchNavigation3d,
+  AcApTouchNavigationError
+} from './AcApTouchNavigation.js'
 
 /**
  * Font mappings for CAD text rendering.
@@ -75,6 +81,8 @@ export interface AcApSettings {
   navigationQuality: AcApNavigationQuality
   /** Mouse gestures for selecting, navigating and confirming commands. */
   mouseBindings: AcApMouseBindings
+  /** Independent one- and two-finger gestures while orbiting in 3D. */
+  touchNavigation3d: AcApTouchNavigation3d
   /** Font mapping configuration for text rendering */
   fontMapping: AcApFontMapping
   /** Object snap modes */
@@ -136,6 +144,7 @@ const DEFAULT_VALUES: AcApSettings = {
   isShowStats: false,
   navigationQuality: 'quality',
   mouseBindings: acapDefaultMouseBindings(),
+  touchNavigation3d: acapDefaultTouchNavigation3d(),
   fontMapping: {},
   osnapModes: acdbOsnapModesToMask([
     AcDbOsnapMode.EndPoint,
@@ -290,6 +299,11 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
       if (defaults.mouseBindings !== undefined) {
         defaults.mouseBindings = acapResolveMouseBindings(defaults.mouseBindings)
       }
+      if (defaults.touchNavigation3d !== undefined) {
+        defaults.touchNavigation3d = acapResolveTouchNavigation3d(
+          defaults.touchNavigation3d
+        )
+      }
       this._defaults = defaults
     }
     if (options.storageKey != null && options.storageKey !== '') {
@@ -370,6 +384,21 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
         didMigrate = true
       }
     }
+    if (migrated.touchNavigation3d !== undefined) {
+      try {
+        migrated.touchNavigation3d = acapResolveTouchNavigation3d(
+          migrated.touchNavigation3d
+        )
+      } catch (error) {
+        if (!(error instanceof AcApTouchNavigationError)) throw error
+        log.warn(
+          'Invalid saved 3D touch navigation; using the configured defaults',
+          error
+        )
+        delete migrated.touchNavigation3d
+        didMigrate = true
+      }
+    }
     if (didMigrate) {
       localStorage.setItem(
         AcApSettingManager._storageKey,
@@ -434,7 +463,9 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
     const resolvedValue =
       key === 'mouseBindings'
         ? (acapResolveMouseBindings(value) as T[K])
-        : value
+        : key === 'touchNavigation3d'
+          ? (acapResolveTouchNavigation3d(value) as T[K])
+          : value
     const persist = options?.persist !== false
     this._session[key] = resolvedValue
     if (persist) {
