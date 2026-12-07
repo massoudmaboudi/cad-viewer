@@ -2,4 +2,4 @@
 '@mlightcad/cad-simple-viewer': minor
 ---
 
-Expose pre-layout document-read events and operation IDs for live open events.
+Add `documentRead` with recovered-content status and per-open `operationId` correlation for live viewer opens.

@@ -111,11 +111,16 @@ export class AcApOpenFileProgressController {
 
   /**
    * Resets tracked progress for a new open operation.
+   *
+   * Clears the in-memory "overlay already shown" latch so the next progress
+   * update calls `show()` again. Does not hide the DOM overlay itself — an
+   * already-visible spinner should stay up across successive opens.
    */
   reset(database?: AcDbProgressdEventArgs['database']): number {
     this.clearHoldPoll()
     this._peak = 0
     this._stage = undefined
+    this._overlayVisible = false
     this._lastMessage = ''
     this._conversionEnded = false
     this._holdIdleStreak = 0

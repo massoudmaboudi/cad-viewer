@@ -254,7 +254,8 @@ describe('AcApOpenFileProgressController', () => {
       stage: 'FETCH_FILE',
       subStageStatus: 'IN-PROGRESS'
     })
-    controller.reset()
+    expect(progress.show).toHaveBeenCalledTimes(1)
+    controller.reset(database)
 
     const next = controller.handle({
       database,
@@ -264,6 +265,8 @@ describe('AcApOpenFileProgressController', () => {
     })
 
     expect(next.percentage).toBe(20)
+    // Reset clears the shown latch without hiding, so the next update re-shows.
+    expect(progress.show).toHaveBeenCalledTimes(2)
   })
 
   it('beginOpen shows the overlay and yields for paint', async () => {

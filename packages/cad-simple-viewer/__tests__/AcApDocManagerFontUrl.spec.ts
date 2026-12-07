@@ -420,6 +420,7 @@ import { AcApDocManager } from '../src/app/AcApDocManager'
 import * as layoutHealing from '../src/app/acapHealModelLayoutLink'
 import { AcApProgress } from '../src/app/AcApProgress'
 import { acapDisposeNotificationService } from '../src/app/notification'
+import { AcEdOpenMode } from '../src/editor/view/AcEdOpenMode'
 
 describe('AcApDocManager initialization', () => {
   beforeEach(() => {
@@ -736,13 +737,90 @@ describe('AcApDocManager open lifecycle events', () => {
   it.each([
     [true, false],
     [false, true]
-  ])('reports a successful or recovered read before layout healing', (success, recovered) => {
+  ])(
+    'reports a successful or recovered read before layout healing',
+    (success, recovered) => {
+      const manager = AcApDocManager.createInstance({ simpleUi: false })!
+      const internals = manager as unknown as {
+        hasRecoverablePartialContent: () => boolean
+        onBeforeOpenDocument: (
+          options: { mode: AcEdOpenMode },
+          replaceCurrent: boolean,
+          preloadPresetFonts: boolean
+        ) => number
+        onAfterOpenDocument: (
+          success: boolean,
+          options: { mode: AcEdOpenMode },
+          operationId: number
+        ) => void
+      }
+      const options = { mode: AcEdOpenMode.Read }
+      const operationId = internals.onBeforeOpenDocument(options, false, false)
+      internals.hasRecoverablePartialContent = jest.fn(() => recovered)
+      const stop = new Error('stop after layout healing begins')
+      const heal = jest
+        .spyOn(layoutHealing, 'acapHealModelLayoutLink')
+        .mockImplementation(() => {
+          throw stop
+        })
+      try {
+        expect(() =>
+          internals.onAfterOpenDocument(success, options, operationId)
+        ).toThrow(stop)
+        const dispatch = jest.mocked(manager.events.documentRead.dispatch)
+        expect(dispatch).toHaveBeenCalledWith({
+          doc: manager.curDocument,
+          mode: options.mode,
+          operationId,
+          recoveredPartialContent: recovered
+        })
+        expect(manager.events.documentToBeOpened.dispatch).toHaveBeenCalledWith(
+          {
+            doc: manager.curDocument,
+            mode: options.mode,
+            operationId
+          }
+        )
+        expect(dispatch.mock.invocationCallOrder[0]).toBeLessThan(
+          heal.mock.invocationCallOrder[0]
+        )
+      } finally {
+        heal.mockRestore()
+      }
+    }
+  )
+
+  it('keeps the captured operationId when a later open resets progress', () => {
     const manager = AcApDocManager.createInstance({ simpleUi: false })!
     const internals = manager as unknown as {
-      hasRecoverablePartialContent: () => boolean
-      onAfterOpenDocument: (success: boolean) => void
+      onBeforeOpenDocument: (
+        options: { mode: AcEdOpenMode },
+        replaceCurrent: boolean,
+        preloadPresetFonts: boolean
+      ) => number
+      onAfterOpenDocument: (
+        success: boolean,
+        options: { mode: AcEdOpenMode },
+        operationId: number
+      ) => void
+      _openFileProgress: {
+        operationId: number
+        reset: (database?: unknown) => number
+      }
     }
-    internals.hasRecoverablePartialContent = jest.fn(() => recovered)
+    const options = { mode: AcEdOpenMode.Read }
+    const firstOperationId = internals.onBeforeOpenDocument(
+      options,
+      false,
+      false
+    )
+    // A later open advances the controller id without finishing the first open.
+    const secondOperationId = internals._openFileProgress.reset(
+      manager.curDocument.database
+    )
+    expect(secondOperationId).not.toBe(firstOperationId)
+    expect(internals._openFileProgress.operationId).toBe(secondOperationId)
+
     const stop = new Error('stop after layout healing begins')
     const heal = jest
       .spyOn(layoutHealing, 'acapHealModelLayoutLink')
@@ -750,16 +828,20 @@ describe('AcApDocManager open lifecycle events', () => {
         throw stop
       })
     try {
-      expect(() => internals.onAfterOpenDocument(success)).toThrow(stop)
-      const dispatch = jest.mocked(manager.events.documentRead.dispatch)
-      expect(dispatch).toHaveBeenCalledWith({
+      expect(() =>
+        internals.onAfterOpenDocument(true, options, firstOperationId)
+      ).toThrow(stop)
+      expect(
+        jest.mocked(manager.events.documentRead.dispatch)
+      ).toHaveBeenCalledWith({
         doc: manager.curDocument,
-        mode: manager.curDocument.openMode,
-        recoveredPartialContent: recovered
+        mode: options.mode,
+        operationId: firstOperationId,
+        recoveredPartialContent: false
       })
-      expect(dispatch.mock.invocationCallOrder[0]).toBeLessThan(
-        heal.mock.invocationCallOrder[0]
-      )
+      expect(
+        jest.mocked(manager.events.documentActivated.dispatch)
+      ).not.toHaveBeenCalled()
     } finally {
       heal.mockRestore()
     }
@@ -784,9 +866,11 @@ describe('AcApDocManager open lifecycle events', () => {
       onAfterOpenDocument: (success: boolean) => void
     }
     const listenerError = new Error('host listener failed')
-    jest.mocked(manager.events.documentRead.dispatch).mockImplementationOnce(() => {
-      throw listenerError
-    })
+    jest
+      .mocked(manager.events.documentRead.dispatch)
+      .mockImplementationOnce(() => {
+        throw listenerError
+      })
     const stop = new Error('layout reached')
     const heal = jest
       .spyOn(layoutHealing, 'acapHealModelLayoutLink')
