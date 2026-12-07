@@ -2056,8 +2056,15 @@ export class AcApDocManager {
       }
       return open()
     })
+    // Wait for the open that just finished to settle its initial-scene promise
+    // (ready / failed / cancelled). Capture `pending` when `open()` resolves so
+    // a later open cannot steal the wait target; if nothing is pending the
+    // queue continues immediately.
     this._openQueue = result.then(
-      () => this._pendingOpenScene?.settled,
+      async () => {
+        const pending = this._pendingOpenScene
+        if (pending) await pending.settled
+      },
       () => undefined
     )
     return result
@@ -3092,6 +3099,13 @@ export class AcApDocManager {
           layoutRepair,
           initialFraming
         )
+      } else if (pending) {
+        // Keep the open queue moving when the pending scene no longer matches
+        // the document that just finished reading.
+        this.cancelOpenScene('view-changed')
+        void layoutRepair.catch(error => {
+          log.error('[AcApDocManager] Initial layout repair failed:', error)
+        })
       } else {
         void layoutRepair.catch(error => {
           log.error('[AcApDocManager] Initial layout repair failed:', error)
@@ -3114,13 +3128,26 @@ export class AcApDocManager {
     }
   }
 
+  /**
+   * True while the pending open's document/view still own the databases that
+   * were being observed. Uses the view's bound database (not only
+   * {@link _activeSession}) so split-canvas opens are not cancelled just
+   * because another session remains the UI-active tab.
+   */
+  private isPendingOpenBound(pending: PendingOpenScene): boolean {
+    if (!this._sessions.some(session => session.doc === pending.doc)) {
+      return false
+    }
+    try {
+      return pending.view.renderer.context.database === pending.database
+    } catch {
+      return false
+    }
+  }
+
   private isOpenCancelled(pending: PendingOpenScene): boolean {
     if (pending.abort.signal.aborted) return true
-    if (
-      !this._sessions.some(session => session.doc === pending.doc) ||
-      this._activeSession.doc !== pending.doc ||
-      pending.view.renderer.context.database !== pending.database
-    ) {
+    if (!this.isPendingOpenBound(pending)) {
       if (this._pendingOpenScene === pending) {
         this.cancelOpenScene('view-changed')
       }
@@ -3132,9 +3159,7 @@ export class AcApDocManager {
   private isOpenSceneCurrent(pending: PendingOpenScene, layoutId: string) {
     return (
       this._pendingOpenScene === pending &&
-      this._sessions.some(session => session.doc === pending.doc) &&
-      this._activeSession.doc === pending.doc &&
-      pending.view.renderer.context.database === pending.database &&
+      this.isPendingOpenBound(pending) &&
       pending.view.activeLayoutBtrId === layoutId
     )
   }
@@ -3223,6 +3248,10 @@ export class AcApDocManager {
       const renderCount = view.sceneRenderCount
       const renderFailures = view.sceneRenderFailureCount
       const deadline = Date.now() + 120_000
+      // Hidden / unlaid-out hosts often keep width/height at 0. Fail quickly so
+      // the open queue is not blocked for the full readiness timeout.
+      const unusableCanvasDeadline = Date.now() + 5_000
+      let sawUsableCanvas = view.width > 0 && view.height > 0
       view.isDirty = true
       for (;;) {
         if (pending.abort.signal.aborted) return
@@ -3234,12 +3263,18 @@ export class AcApDocManager {
           this.failOpenScene('render')
           return
         }
+        const usableCanvas = view.width > 0 && view.height > 0
+        if (usableCanvas) {
+          sawUsableCanvas = true
+        } else if (!sawUsableCanvas && Date.now() >= unusableCanvasDeadline) {
+          this.failOpenScene('timeout')
+          return
+        }
         if (
           view.sceneRenderCount > renderCount &&
           !view.isProcessingEntities &&
           !view.isDirty &&
-          view.width > 0 &&
-          view.height > 0
+          usableCanvas
         ) {
           this._pendingOpenScene = undefined
           pending.settle()

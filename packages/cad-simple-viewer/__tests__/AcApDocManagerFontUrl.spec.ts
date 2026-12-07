@@ -735,6 +735,10 @@ describe('AcApDocManager open lifecycle events', () => {
     acapDisposeNotificationService()
   })
 
+  afterEach(() => {
+    jest.useRealTimers()
+  })
+
   it('queues overlapping opens and continues after an open fails', async () => {
     const manager = AcApDocManager.createInstance({ simpleUi: false })!
     const internals = manager as unknown as {
@@ -814,7 +818,7 @@ describe('AcApDocManager open lifecycle events', () => {
     }
     internals.ensureOpenSession = jest.fn(async () => true)
     internals.beginOpenProgress = jest.fn()
-    internals.onBeforeOpenDocument = jest.fn()
+    internals.onBeforeOpenDocument = jest.fn(() => 1)
     internals.onAfterOpenDocument = jest.fn(() => true)
     internals.closeFailedOpenSession = jest.fn(async () => undefined)
     internals._openFileProgress.beginOpen = jest.fn(async () => undefined)
@@ -823,7 +827,8 @@ describe('AcApDocManager open lifecycle events', () => {
     await expect(manager.openUrl('partial.dxf')).resolves.toBe(false)
     expect(internals.onAfterOpenDocument).toHaveBeenCalledWith(
       false,
-      expect.any(Object)
+      expect.any(Object),
+      1
     )
     expect(internals.closeFailedOpenSession).not.toHaveBeenCalled()
   })
@@ -1046,6 +1051,138 @@ describe('AcApDocManager open lifecycle events', () => {
     }
   })
 
+  it('fails quickly when the canvas stays at zero size and releases the queue', async () => {
+    jest.useFakeTimers()
+    const manager = AcApDocManager.createInstance({ simpleUi: false })!
+    const database = manager.curDocument.database
+    let settle!: () => void
+    const settled = new Promise<void>(resolve => {
+      settle = resolve
+    })
+    const pending = {
+      doc: manager.curDocument,
+      database,
+      view: {
+        renderer: { context: { database } },
+        activeLayoutBtrId: 'model-space',
+        sceneRenderCount: 0,
+        sceneRenderFailureCount: 0,
+        entityGeometryFailureCount: 0,
+        isProcessingEntities: false,
+        isDirty: false,
+        width: 0,
+        height: 0
+      },
+      mode: AcEdOpenMode.Read,
+      operationId: 12,
+      geometryFailures: 0,
+      abort: new AbortController(),
+      settled,
+      settle: jest.fn(() => settle())
+    }
+    const internals = manager as unknown as {
+      _pendingOpenScene?: typeof pending
+      observeInitialScene: (
+        operation: typeof pending,
+        layoutId: string,
+        recovered: boolean,
+        repair: Promise<boolean>,
+        framing: Promise<void>
+      ) => Promise<void>
+      enqueueOpen: <T>(open: () => Promise<T>) => Promise<T>
+    }
+    const first = internals.enqueueOpen(async () => {
+      internals._pendingOpenScene = pending
+      void internals.observeInitialScene(
+        pending,
+        'model-space',
+        false,
+        Promise.resolve(true),
+        Promise.resolve()
+      )
+      return true
+    })
+    const secondOpen = jest.fn(async () => true)
+    const second = internals.enqueueOpen(secondOpen)
+    await expect(first).resolves.toBe(true)
+    await Promise.resolve()
+    expect(secondOpen).not.toHaveBeenCalled()
+    // Flush the readiness poll loop and the zero-size grace period together.
+    await jest.advanceTimersByTimeAsync(5_100)
+    await expect(second).resolves.toBe(true)
+    expect(manager.events.openFailed.dispatch).toHaveBeenCalledWith({
+      doc: manager.curDocument,
+      mode: AcEdOpenMode.Read,
+      operationId: 12,
+      phase: 'timeout',
+      error: undefined
+    })
+    expect(secondOpen).toHaveBeenCalledTimes(1)
+    expect(manager.events.initialSceneReady.dispatch).not.toHaveBeenCalled()
+  }, 15_000)
+
+  it('keeps observing when another session is active but the open view is unchanged', async () => {
+    const manager = AcApDocManager.createInstance({ simpleUi: false })!
+    const database = manager.curDocument.database
+    const view = {
+      renderer: { context: { database } },
+      activeLayoutBtrId: 'model-space',
+      sceneRenderCount: 0,
+      sceneRenderFailureCount: 0,
+      entityGeometryFailureCount: 0,
+      isProcessingEntities: false,
+      isDirty: false,
+      width: 640,
+      height: 480
+    }
+    const pending = {
+      doc: manager.curDocument,
+      database,
+      view,
+      mode: AcEdOpenMode.Read,
+      operationId: 13,
+      geometryFailures: 0,
+      abort: new AbortController(),
+      settled: Promise.resolve(),
+      settle: jest.fn()
+    }
+    const internals = manager as unknown as {
+      _pendingOpenScene: typeof pending
+      _activeSession: { doc: { database: unknown } }
+      observeInitialScene: (
+        operation: typeof pending,
+        layoutId: string,
+        recovered: boolean,
+        repair: Promise<boolean>,
+        framing: Promise<void>
+      ) => Promise<void>
+    }
+    internals._pendingOpenScene = pending
+    const openedDoc = pending.doc
+    // Simulate a split-view host where another session remains the active tab.
+    internals._activeSession = { doc: { database: {} } }
+    const observed = internals.observeInitialScene(
+      pending,
+      'model-space',
+      false,
+      Promise.resolve(true),
+      Promise.resolve()
+    )
+    await new Promise(resolve => setTimeout(resolve, 0))
+    view.sceneRenderCount++
+    view.isDirty = false
+    await new Promise(resolve => setTimeout(resolve, 20))
+    await observed
+    expect(manager.events.openCancelled.dispatch).not.toHaveBeenCalled()
+    expect(manager.events.initialSceneReady.dispatch).toHaveBeenCalledWith({
+      doc: openedDoc,
+      mode: AcEdOpenMode.Read,
+      operationId: 13,
+      recoveredPartialContent: false,
+      partialGeometry: false
+    })
+  })
+
   it('reports a render failure instead of scene readiness', async () => {
     const manager = AcApDocManager.createInstance({ simpleUi: false })!
     const database = manager.curDocument.database
@@ -1090,6 +1227,7 @@ describe('AcApDocManager open lifecycle events', () => {
     )
     await new Promise(resolve => setTimeout(resolve, 0))
     view.sceneRenderFailureCount++
+    await new Promise(resolve => setTimeout(resolve, 20))
     await observed
     expect(manager.events.openFailed.dispatch).toHaveBeenCalledWith({
       doc: manager.curDocument,

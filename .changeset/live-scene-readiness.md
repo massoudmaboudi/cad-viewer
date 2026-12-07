@@ -2,4 +2,4 @@
 '@mlightcad/cad-simple-viewer': minor
 ---
 
-Expose initial scene readiness, open failures and cancellations; queue overlapping document opens.
+Add initialSceneReady / openFailed / openCancelled events, queue overlapping opens, and fail fast on zero-sized canvases.
