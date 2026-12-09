@@ -2,7 +2,7 @@ jest.mock('../src/editor/input/ui/AcEdMTextEditor', () => ({
   AcEdMTextEditor: { getActiveInputBox: jest.fn(() => null) }
 }))
 
-jest.mock('three/examples/jsm/libs/stats.module', () => ({
+jest.mock('three/examples/jsm/libs/stats.module.js', () => ({
   __esModule: true,
   default: class StatsMock {}
 }))
