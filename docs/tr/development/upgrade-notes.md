@@ -6,6 +6,12 @@ title: 'Sürüme Göre Yükseltme Değişiklikleri'
 
 Bu sayfa `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor` ve ilgili paketlerin genel API ve modül yükseltme değişikliklerini sürümlere göre kaydeder. Paket grubunun tamamını hedef sürüme yükseltme adımları için [Senkron Yükseltme Kılavuzu](./upgrade-guide) sayfasına bakın.
 
+## Son sürüm (yayımlanmadı)
+
+::: info HTML ana bilgisayar köprüsünde imleç koordinatları
+Güvenilen ana bilgisayarlar `{ type: 'set-cursor-reporting', enabled: true }` göndererek işaretçinin çizim koordinatlarını `{ x, y, z }` olarak taşıyan `cursor` iletileri alabilir; işaretçi tuvalin dışındaysa değer `null` olur. Özellik varsayılan olarak kapalıdır, animasyon karesi başına en fazla bir ileti gönderir ve dokunmatik işaretçileri yok sayar. `x` / `y` etkin yerleşimin uzayındadır (model uzayında WCS, kağıt uzayı yerleşiminde kağıt uzayı birimleri); `z` 2B'de `0`, derinlik seçilmeyen 3B yörüngede `null` değerindedir. Bkz. [HTML Görüntüleyici Ana Bilgisayar Köprüsü](./html-viewer-host-bridge#cursor-coordinates).
+:::
+
 ## 1.8.4: Canlı görüntüleyici açma yaşam döngüsü
 
 ::: info Canlı görüntüleyici belge-okuma olayı ve açma ilişkilendirmesi

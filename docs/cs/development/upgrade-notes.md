@@ -6,6 +6,12 @@ title: 'Poznámky k upgradu podle verzí'
 
 Tato stránka zaznamenává změny veřejného API a modulů pro `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor` a související balíčky, uspořádané podle vydání. Postup, jak upgradovat celou sadu balíčků na cílovou verzi, najdete v [průvodci synchronizovaným upgradem](./upgrade-guide).
 
+## Nejnovější (nevydáno)
+
+::: info Souřadnice kurzoru v mostu hostitele HTML
+Důvěryhodný hostitel může odeslat `{ type: 'set-cursor-reporting', enabled: true }` a dostávat zprávy `cursor` s kreslicími souřadnicemi ukazatele ve tvaru `{ x, y, z }`, případně `null`, pokud je ukazatel mimo plátno. Funkce je ve výchozím stavu vypnutá, odesílá nejvýše jednu zprávu na snímek animace a ignoruje dotykové ukazatele. Souřadnice `x` / `y` jsou v prostoru aktivního rozvržení (WCS v prostoru modelu, jednotky papírového prostoru v rozvržení papíru); `z` je ve 2D rovno `0` a v 3D orbitě `null`, protože se hloubka nezjišťuje. Viz [Most hostitele HTML prohlížeče](./html-viewer-host-bridge#cursor-coordinates).
+:::
+
 ## 1.8.4: Životní cyklus otevření živého prohlížeče
 
 ::: info Událost načtení dokumentu v živém prohlížeči a korelace operací

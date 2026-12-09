@@ -183,6 +183,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | 뷰어 → 호스트 | `ready` | 명령 브리지가 가동됨(또는 hello에 응답). `state` 포함 |
 | 뷰어 → 호스트 | `result` | 명령 완료: `ok: true`와 `outcome` + `state`, 또는 `ok: false`와 `error` |
 | 뷰어 → 호스트 | `state-changed` | 연결 후 사용자 또는 UI가 변경. `state` 포함 |
+| 뷰어 → 호스트 | `cursor` | 도면 단위의 커서 위치 또는 `null`. `set-cursor-reporting`으로 활성화한 경우에만 전송([커서 좌표](#cursor-coordinates) 참조) |
 | 뷰어 → 호스트 | `error` | 요청과 무관한 프로토콜 / 액세스 문제 |
 
 ### 수명 주기 단계 {#lifecycle-stages}
@@ -270,6 +271,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'set-ortho', enabled }` | 직교 모드 |
 | `{ type: 'polar-panel', open }` | 극좌표 각도 패널 |
 | `{ type: 'set-polar', angle }` | 극좌표 증분 목록의 `number`, 또는 `null`로 지우기 |
+| `{ type: 'set-cursor-reporting', enabled }` | `cursor` 메시지 구독 시작 / 중지(기본값은 꺼짐) |
 
 측정 및 마크업 명령은 `viewerMode: 'measure'`(기본값)가 필요합니다. 보기 전용 내보내기에서는 `unsupported`로 거부됩니다.
 
@@ -317,6 +319,35 @@ function renderHostUi(_state: AcExHtmlHostState) {
 ```
 
 호스트 로딩 오버레이를 닫기 전에 `lifecycle`의 `initial-scene-ready`를 먼저 기다리십시오. 대화형 도구를 보내기 전에 `readiness.geometry`(측정 시 `readiness.osnap`도)가 `true`가 될 때까지 기다리십시오. 레이아웃 전환 중 청크 로드로 readiness가 일시적으로 비워질 수 있습니다.
+
+### 커서 좌표 {#cursor-coordinates}
+
+`AcExHtmlHostState.camera`는 포인터가 아니라 뷰를 나타냅니다. 호스트 셸에 X / Y / Z 표시를 넣으려면 커서 업데이트를 구독하세요.
+
+```ts
+sendCommand({ type: 'set-cursor-reporting', enabled: true })
+
+window.addEventListener('message', event => {
+  if (event.source !== iframe.contentWindow || event.origin !== viewerOrigin) return
+  if (event.data?.channel === CHANNEL && event.data.type === 'cursor') {
+    const cursor: AcExHtmlHostCursor = event.data.cursor // { x, y, z } | null
+  }
+})
+```
+
+| 항목 | 동작 |
+|------|------|
+| 기본값 | 꺼짐. 꺼져 있는 동안 뷰어는 포인터 이동을 추적하지 않으며 아무것도 보내지 않습니다 |
+| 메시지 | `{ channel, version, type: 'cursor', cursor }`, `cursor: { x: number; y: number; z: number \| null } \| null` |
+| `x`, `y` | **활성 레이아웃**의 도면 단위입니다. 모형 공간에서는 WCS 모형 좌표, 도면 배치에서는 도면 공간 좌표입니다. 도면 뷰포트를 통해 보이는 모형 도면은 모형 좌표로 **변환되지 않습니다**. 상태의 `activeLayoutId` / `layouts[].isModelSpace`로 표시 라벨을 구분하세요. 내보낸 뷰어에는 라이브 UCS가 없으므로 UCS 좌표가 아닙니다 |
+| 2D의 `z` | 항상 `0`입니다. 2D 뷰는 작도 평면에 그려지며 높이가 있는 형상은 샘플링하지 않습니다 |
+| 3D 궤도의 `z` | `null`입니다. 뷰어는 선택 깊이를 얻기 위한 장면 레이캐스트를 하지 않으므로 커서 아래의 깊이를 알 수 없습니다. 이때 `x` / `y`는 커서 광선이 WCS `z = 0` 평면과 만나는 지점이며, 시선 방향이 그 평면과 평행하면 `cursor` 전체가 `null`입니다 |
+| `null` | 포인터가 캔버스 밖에 있거나 취소됨, 보고가 방금 꺼짐, 또는 사용할 수 있는 위치가 없음 |
+| 빈도 | 애니메이션 프레임당 최대 한 개의 메시지이며 변하지 않은 값은 반복하지 않습니다. 뷰가 바뀐 뒤(휠 확대/축소, 레이아웃 전환, 궤도)에는 정지한 포인터도 다시 보고됩니다 |
+| 포인터 | 마우스와 펜만 해당합니다. 터치 포인터는 호버 위치가 없어 무시됩니다 |
+| 수명주기 | 새 스트림은 암묵적인 `null`에서 시작합니다. 포인터가 캔버스를 벗어날 때와 보고를 끌 때 `null`을 한 번씩 보냅니다. 최신 커서는 `hello` 때 다시 보내지 **않으며**, 보고 여부는 `AcExHtmlHostState`에 포함되지 않습니다. 다시 로드된 뷰어는 꺼진 상태로 시작합니다. 메시지는 구성된 부모 오리진에만, 액세스 게이트가 열려 있는 동안에만 전송됩니다 |
+
+잘못된 페이로드(예: 불리언이 아닌 `enabled`)는 다른 명령과 마찬가지로 `invalid-command`로 거부됩니다.
 
 ---
 

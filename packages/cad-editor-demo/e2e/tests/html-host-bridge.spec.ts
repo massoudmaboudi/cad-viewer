@@ -11,6 +11,7 @@ import {
   acexHtmlBuildPackage,
   acexHtmlEncodeSnapshot,
   type AcExHtmlHostCommand,
+  type AcExHtmlHostCursor,
   type AcExHtmlHostLifecycleState,
   type AcExHtmlHostResponse,
   type AcExHtmlHostState,
@@ -1860,6 +1861,215 @@ test('applies reciprocal zoom steps in 2D and 3D', async ({ page }) => {
     await command(page, { type: 'zoom', mode: 'out', step: 1.25 })
   )
   expect(state.camera.zoom).toBeCloseTo(initial3D)
+})
+
+async function cursorMessages(page: Page): Promise<AcExHtmlHostCursor[]> {
+  return page.evaluate(() =>
+    window.bridgeMessages.flatMap(message =>
+      message.type === 'cursor' ? [message.cursor] : []
+    )
+  )
+}
+
+async function canvasBounds(page: Page) {
+  const bounds = await page
+    .frameLocator('#viewer')
+    .locator('#mlcad-canvas-host canvas')
+    .boundingBox()
+  if (!bounds) throw new Error('Canvas bounds unavailable')
+  return bounds
+}
+
+// The 2D camera frustum is 800 units tall (ACEX_CAMERA_FRUSTUM = 400 either
+// side of the center), so one drawing unit spans `zoom * height / 800` CSS
+// pixels around the camera center.
+function expectedCursor(
+  state: AcExHtmlHostState,
+  bounds: { x: number; y: number; width: number; height: number },
+  pageX: number,
+  pageY: number
+) {
+  const { centerX, centerY, zoom } = state.camera
+  const pixelsPerUnit = (zoom * bounds.height) / 800
+  return {
+    x: centerX + (pageX - bounds.x - bounds.width / 2) / pixelsPerUnit,
+    y: centerY - (pageY - bounds.y - bounds.height / 2) / pixelsPerUnit
+  }
+}
+
+async function expectLatestCursor(
+  page: Page,
+  expected: { x: number; y: number }
+) {
+  await expect
+    .poll(async () => (await cursorMessages(page)).at(-1)?.x ?? NaN, {
+      message: 'latest cursor x'
+    })
+    .toBeCloseTo(expected.x, 0)
+  const latest = (await cursorMessages(page)).at(-1)
+  expect(latest?.y).toBeCloseTo(expected.y, 0)
+  return latest
+}
+
+test('reports cursor coordinates only while enabled and clears off the canvas', async ({
+  page
+}) => {
+  await openHost(page)
+  const bounds = await canvasBounds(page)
+  const inside = {
+    x: bounds.x + bounds.width * 0.7,
+    y: bounds.y + bounds.height * 0.4
+  }
+
+  await page.mouse.move(inside.x - 20, inside.y - 20)
+  await page.mouse.move(inside.x, inside.y)
+  await page.waitForTimeout(200)
+  expect(await cursorMessages(page)).toEqual([])
+
+  const enabled = await command(page, {
+    type: 'set-cursor-reporting',
+    enabled: true
+  })
+  success(enabled)
+  expect(await cursorMessages(page)).toEqual([])
+
+  await page.mouse.move(inside.x - 30, inside.y - 10)
+  await page.mouse.move(inside.x, inside.y, { steps: 25 })
+  // Read the camera after the pointer settles: the initial fit may still move it.
+  const state = success(await command(page, { type: 'get-state' }))
+  const reported = await expectLatestCursor(
+    page,
+    expectedCursor(state, bounds, inside.x, inside.y)
+  )
+  expect(reported?.z).toBe(0)
+  const stream = await cursorMessages(page)
+  expect(stream.length).toBeLessThanOrEqual(27)
+  for (let i = 1; i < stream.length; i++) {
+    expect(stream[i]).not.toEqual(stream[i - 1])
+  }
+
+  await page.mouse.move(2, 2)
+  await expect.poll(async () => (await cursorMessages(page)).at(-1)).toBeNull()
+
+  await page.mouse.move(inside.x, inside.y)
+  await expectLatestCursor(
+    page,
+    expectedCursor(state, bounds, inside.x, inside.y)
+  )
+  success(await command(page, { type: 'set-cursor-reporting', enabled: false }))
+  await expect.poll(async () => (await cursorMessages(page)).at(-1)).toBeNull()
+  const afterDisable = (await cursorMessages(page)).length
+  await page.mouse.move(inside.x - 40, inside.y + 30, { steps: 5 })
+  await page.waitForTimeout(200)
+  expect((await cursorMessages(page)).length).toBe(afterDisable)
+})
+
+test('follows the view when it changes under a stationary pointer', async ({
+  page
+}) => {
+  await openHost(page)
+  const bounds = await canvasBounds(page)
+  const x = bounds.x + bounds.width * 0.3
+  const y = bounds.y + bounds.height * 0.6
+  success(await command(page, { type: 'set-cursor-reporting', enabled: true }))
+  await page.mouse.move(x, y)
+  let state = success(await command(page, { type: 'get-state' }))
+  const before = await expectLatestCursor(
+    page,
+    expectedCursor(state, bounds, x, y)
+  )
+  state = success(await command(page, { type: 'zoom', mode: 'in', step: 2 }))
+  const after = await expectLatestCursor(
+    page,
+    expectedCursor(state, bounds, x, y)
+  )
+  expect(after).not.toEqual(before)
+})
+
+test('reports paper-layout coordinates in the active layout space', async ({
+  page
+}) => {
+  await openHost(page)
+  const bounds = await canvasBounds(page)
+  // Off center, so the layout's own scale is part of the expected position.
+  const x = bounds.x + bounds.width * 0.8
+  const y = bounds.y + bounds.height * 0.3
+  success(await command(page, { type: 'set-cursor-reporting', enabled: true }))
+  await page.mouse.move(x - 5, y - 5)
+  await page.mouse.move(x, y)
+  const model = await expectLatestCursor(
+    page,
+    expectedCursor(
+      success(await command(page, { type: 'get-state' })),
+      bounds,
+      x,
+      y
+    )
+  )
+
+  const state = success(
+    await command(page, { type: 'set-layout', id: 'paper' })
+  )
+  expect(state.layouts.find(l => l.id === state.activeLayoutId)).toMatchObject({
+    isModelSpace: false
+  })
+  await page.mouse.move(x + 1, y + 1)
+  await page.mouse.move(x, y)
+  const paper = await expectLatestCursor(
+    page,
+    expectedCursor(state, bounds, x, y)
+  )
+  expect(paper?.z).toBe(0)
+  expect(model?.z).toBe(0)
+})
+
+test('reports no depth in 3D orbit and recovers in 2D', async ({ page }) => {
+  await openHost(page, 'orbit.html')
+  const bounds = await canvasBounds(page)
+  const x = bounds.x + bounds.width / 2
+  const y = bounds.y + bounds.height / 2
+  success(await command(page, { type: 'set-cursor-reporting', enabled: true }))
+  success(await command(page, { type: 'set-orbit', enabled: true }))
+  await page.mouse.move(x - 10, y - 10)
+  await page.mouse.move(x, y)
+  await expect
+    .poll(async () => (await cursorMessages(page)).at(-1)?.z)
+    .toBeNull()
+  const first = (await cursorMessages(page)).at(-1)
+  expect(Number.isFinite(first?.x)).toBe(true)
+  expect(Number.isFinite(first?.y)).toBe(true)
+
+  await page.mouse.move(x + 60, y)
+  await expect
+    .poll(async () => (await cursorMessages(page)).at(-1)?.x)
+    .not.toBe(first?.x)
+  expect((await cursorMessages(page)).at(-1)?.z).toBeNull()
+
+  const state = success(
+    await command(page, { type: 'set-orbit', enabled: false })
+  )
+  await page.mouse.move(x + 1, y + 1)
+  await page.mouse.move(x, y)
+  const latest = await expectLatestCursor(
+    page,
+    expectedCursor(state, bounds, x, y)
+  )
+  expect(latest?.z).toBe(0)
+})
+
+test('rejects a malformed cursor reporting command', async ({ page }) => {
+  await openHost(page)
+  const response = await command(page, {
+    type: 'set-cursor-reporting',
+    enabled: 'yes'
+  } as unknown as AcExHtmlHostCommand)
+  expect(response).toMatchObject({
+    ok: false,
+    error: { code: 'invalid-command' }
+  })
+  await page.mouse.move(100, 100)
+  await page.waitForTimeout(200)
+  expect(await cursorMessages(page)).toEqual([])
 })
 
 async function checkRgbBackgrounds(page: Page) {

@@ -6,6 +6,12 @@ title: '版本升级变更记录'
 
 本文按发布版本记录 `@mlightcad/cad-simple-viewer`、`@mlightcad/cad-editor` 及相关包的公开 API 与模块升级变更。如何把整组包一起升级到目标版本，见[同步升级指南](./upgrade-guide)。
 
+## 最新（未发布）
+
+::: info HTML 宿主桥接的光标坐标
+受信任的宿主可以发送 `{ type: 'set-cursor-reporting', enabled: true }`，以接收携带指针绘图坐标 `{ x, y, z }` 的 `cursor` 消息；指针不在画布上时为 `null`。该功能默认关闭，每个动画帧最多发送一条消息，并忽略触摸指针。`x` / `y` 使用当前活动布局的空间（模型空间为 WCS，图纸空间布局为图纸空间单位）；`z` 在 2D 中为 `0`，在 3D 轨道视图中为 `null`（不拾取深度）。参见[HTML 查看器宿主桥接](./html-viewer-host-bridge#cursor-coordinates)。
+:::
+
 ## 1.8.4：Live Viewer 打开生命周期
 
 ::: info Live Viewer 读取事件与开图关联
