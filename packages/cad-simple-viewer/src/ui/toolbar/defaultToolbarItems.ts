@@ -14,6 +14,10 @@ import {
   type AcApUiRibbonItem
 } from '../AcApUiRegistry.js'
 import {
+  ACUI_TOOLBAR_LOCALES,
+  acuiValidateLocaleChoices
+} from '../acuiLocaleChoices.js'
+import {
   ICON_ANNOTATION,
   ICON_ANNOTATION_HIDE,
   ICON_ANNOTATION_SHOW,
@@ -55,6 +59,7 @@ import {
   ICON_THEME_DARK,
   ICON_THEME_LIGHT,
   ICON_TOOLBAR_PLACEMENT,
+  ICON_VIEW_CUBE_COMPASS,
   ICON_ZOOM_EXTENT,
   ICON_ZOOM_ORIGINAL,
   ICON_ZOOM_SMART,
@@ -110,8 +115,6 @@ function acuiCreateToolbarPlacementItem(
   }
 }
 
-const TOOLBAR_LOCALES: AcApLocale[] = ['en', 'zh', 'ja', 'ko', 'cs', 'tr', 'ar']
-
 const LOCALE_BADGES: Record<AcApLocale, string> = {
   en: 'EN',
   zh: '中',
@@ -146,15 +149,21 @@ function acuiCreateToolbarLocaleItem(
   context?: AcUiDefaultToolbarContext
 ): AcUiToolbarItem {
   const current = context?.getLocale() ?? 'en'
+  const choices = context?.localeChoices
+    ? acuiValidateLocaleChoices(context.localeChoices)
+    : ACUI_TOOLBAR_LOCALES
+  const currentIsOffered = choices.includes(current)
   return {
     id: 'locale',
     label: 'toolbar.locale',
-    icon: ICON_LANGUAGE,
+    icon: currentIsOffered
+      ? ICON_LANGUAGE
+      : localeBadgeIcon(LOCALE_BADGES[current]),
     requiresDocument: false,
     childrenUi: 'toolbar',
-    childIcon: 'selected',
-    selectedChildId: `locale-${current}`,
-    children: TOOLBAR_LOCALES.map(locale => ({
+    childIcon: currentIsOffered ? 'selected' : undefined,
+    selectedChildId: currentIsOffered ? `locale-${current}` : undefined,
+    children: choices.map(locale => ({
       id: `locale-${locale}`,
       label: LOCALE_LABELS[locale],
       icon: localeBadgeIcon(LOCALE_BADGES[locale]),
@@ -217,6 +226,28 @@ function acuiCreateSimulatedMouseToolbarItem(): AcUiToolbarItem {
       off: {
         label: 'toolbar.simulatedMouseOff',
         icon: ICON_SIMULATED_MOUSE,
+        action: toggle
+      }
+    }
+  }
+}
+
+function acuiCreateViewCubeToolbarItem(): AcUiToolbarItem {
+  const toggle = () =>
+    AcApSettingManager.instance.toggle('isShowViewCubeCompass')
+  return {
+    id: 'viewcube-compass',
+    requiresDocument: false,
+    toggle: {
+      getValue: () => AcApSettingManager.instance.isShowViewCubeCompass,
+      on: {
+        label: 'toolbar.viewCubeCompassHide',
+        icon: ICON_VIEW_CUBE_COMPASS,
+        action: toggle
+      },
+      off: {
+        label: 'toolbar.viewCubeCompassShow',
+        icon: ICON_VIEW_CUBE_COMPASS,
         action: toggle
       }
     }
@@ -520,6 +551,7 @@ export function acuiCreateSettingsToolbarItem(
     childrenUi: 'toolbar',
     children: [
       acuiCreateSimulatedMouseToolbarItem(),
+      acuiCreateViewCubeToolbarItem(),
       acuiCreateToolbarPlacementItem(context),
       acuiCreateThemeToolbarItem(context),
       {

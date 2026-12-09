@@ -13,7 +13,8 @@ import type { AcPdfTextFontResolver } from '@mlightcad/pdf-renderer'
  *
  * Uses the live document database, viewer font mapping, and catalog-backed
  * embeddable fonts (same approach as `@mlightcad/cad-pdf-plugin`).
- * Frames the live view like the `cpdf` dialog (Display / Extents / Smart).
+ * Display framing uses the live view box; Smart / Extents use PDF drawable
+ * boxes (same as the `cpdf` dialog).
  */
 export async function exportDrawingPdf(
   options: CadScriptPdfExportOptions = {}
@@ -29,13 +30,16 @@ export async function exportDrawingPdf(
     options.modelSpaceFit === 'smart'
       ? options.modelSpaceFit
       : 'smart'
-  const displayBox = docManager.curView
-    ? await acapCaptureModelFitBox(
-        docManager.curView,
-        doc.database,
-        modelSpaceFit
-      )
-    : undefined
+  // Display uses the live view box. Smart/Extents omit host fitBox so the
+  // PDF pipeline frames from drawable boxes (same as the browser cpdf path).
+  const displayBox =
+    modelSpaceFit === 'display' && docManager.curView
+      ? await acapCaptureModelFitBox(
+          docManager.curView,
+          doc.database,
+          'display'
+        )
+      : undefined
   return acexPdfExportDatabase(doc.database, {
     exportLayouts: options.exportLayouts,
     exportEmptyLayouts: options.exportEmptyLayouts,

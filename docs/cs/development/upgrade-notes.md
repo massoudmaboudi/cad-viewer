@@ -6,7 +6,37 @@ title: 'Poznámky k upgradu podle verzí'
 
 Tato stránka zaznamenává změny veřejného API a modulů pro `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor` a související balíčky, uspořádané podle vydání. Postup, jak upgradovat celou sadu balíčků na cílovou verzi, najdete v [průvodci synchronizovaným upgradem](./upgrade-guide).
 
-## Nejnovější verze: Možnosti, PICKBOX a výchozí kvalita navigace
+## 1.8.4: Životní cyklus otevření živého prohlížeče
+
+::: info Událost načtení dokumentu v živém prohlížeči a korelace operací
+`AcApDocManager.events.documentRead` se vyvolá po úspěšném nebo obnovitelném částečném načtení a před následným nastavením rozvržení. Příznak `recoveredPartialContent` rozlišuje obnovený obsah od plně úspěšného načtení. Payloady `documentToBeOpened`, `documentRead` a odpovídající `documentActivated` obsahují `operationId`; `open-file-progress` nese aktuální ID řadiče průběhu. Průběh se filtruje podle databáze, nikoli podle tokenu operace, takže souběžná načítání používající stejnou databázi nelze jednoznačně přiřadit. `documentRead` samotný není signál připravenosti scény ani selhání otevření; pro to použijte `initialSceneReady` / `openFailed` / `openCancelled`. Cesty otevření zachytí `operationId` při `documentToBeOpened` a stejnou hodnotu znovu použijí v odpovídajícím `documentRead` / `documentActivated`, takže pozdější překrývající se `reset()` nepřepíše korelaci dřívějšího otevření. Z viditelnosti indikátoru průběhu neodvozujte úspěch ani připravenost.
+:::
+
+::: info Životní cyklus úvodní scény živého prohlížeče
+Hostitelé mohou sledovat události `initialSceneReady`, `openFailed` a `openCancelled` na `AcApDocManager.events` a přiřadit je k `documentToBeOpened` pomocí `operationId`. Připravenost nastává po opravě úvodního rozvržení, nastavení pohledu, dokončení převodu a odložené geometrie a úspěšném vykreslení rozvržení. Nezaručuje zobrazení prohlížečem, dokončení dalších rozvržení či asynchronních textur ani úplnou věrnost. `recoveredPartialContent` označuje obsah obnovený po chybě načtení; `partialGeometry` označuje zjištěné chyby převodu entit nebo odložené geometrie. Hodnota `false` u druhého příznaku nezaručuje podporu všech entit.
+
+Promise metody otevření nadále vrací výsledek načtení před připraveností scény. Souběžné otevírání URL, souborů a nových dokumentů se řadí do fronty, dokud předchozí úvodní scéna není připravena, neselže nebo není zrušena. Udržujte prohlížeč renderovatelný a s nenulovou velikostí pod hostitelskou načítací maskou: plátno, které zůstane na šířce/výšce 0, selže s `openFailed` (`phase: 'timeout'`) po krátké lhůtě, aby pozdější otevření ve frontě nebyla blokována po celý timeout připravenosti. `openFailed.phase` rozlišuje chybu načtení, nastavení, vykreslení a časový limit; `openCancelled.reason` uvádí nahrazení, zavření, odstranění nebo změnu pohledu. Nová relace s obnoveným obsahem zůstává otevřená, i když výsledek načtení je `false`.
+:::
+
+::: info Texty se po otevření mohou načítat na pozadí
+`AcApOpenDatabaseOptions` získává volbu `textLoading: 'blocking' | 'background'` (typ `AcApTextLoadingMode`). `'blocking'` zachovává dosavadní chování a je výchozí pro `AcApDocManager`, CLI a cesty exportu. S `'background'` se překryv otevírání skryje, jakmile je ve scéně čárová geometrie, a texty se doplňují postupně; nová událost sběrnice `open-text-loading` hlásí `{ loading: true, operationId }` a poté `{ loading: false, operationId }` (stejné id otevření jako `documentToBeOpened`). **`MlCadViewer` nyní ve výchozím stavu používá `textLoading: 'background'`** a ve stavovém řádku zobrazuje „Načítám texty“; chcete-li zachovat původní překryv, předejte `text-loading="blocking"`. Při zapnutém `progressiveRendering` se ignoruje. `initialSceneReady` a fronta otevírání stále čekají na odložený text — dříve interaktivní jsou jen překryv / stavový řádek. Texty také již nečekají na celou skupinu přednastavených písem, ale jen na písma, která jejich textové styly skutečně používají (a na záložní písma, obsahuje-li text znaky, které tato písma nepokrývají). Kód, který četl scénu hned po skrytí překryvu, by měl místo toho čekat na `open-text-loading` `{ loading: false }` nebo `AcTrView2d.waitUntilIdle()`.
+:::
+
+## 1.8.3: Možnosti, PICKBOX a výchozí kvalita navigace
+
+::: info Volitelný progress otevření souboru bez značky
+`AcApDocManagerOptions.openFileProgressShowBrand` (výchozí **`true`**) řídí, zda překryv průběhu otevření souboru zobrazí logo mlightcad. Pro white-label hostitele nastavte `false`. Obecný indikátor zaneprázdnění se nemění.
+:::
+
+::: info Omezení výběru jazyka jednoduchého UI
+`AcUiSimpleUiOptions.localeChoices` umožňuje hostiteli omezit vestavěnou nabídku jazyků (např. `simpleUi: { localeChoices: ['en', 'ja'] }`) bez odstranění katalogů překladů nebo blokování `AcApI18n.setCurrentLocale`. Při vynechání zůstane všech sedm locale. Neplatné seznamy (prázdné, duplicity nebo neznámé kódy) vyvolají výjimku při normalizaci chrome / `start`.
+:::
+
+::: info Ovládání HTML hostitele a živé zkratkové akce
+Hostitelský most HTML přidává příkazy `set-orbit`, `set-chrome` a `set-background`, volitelné `zoom.step` pro `in`/`out` a stavová pole `orbit`, `chrome`, `settings.backgroundColor` a `settings.backgroundOverride`. Stávající hostitelé fungují dál; nová pole napojte, když potřebujete orbit, nezávislé rozhraní nebo RGB pozadí. `toggle-background` stále prohazuje přirozenou barvu rozvržení a při RGB přepsání barvu na místě invertuje. Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#4-katalog-příkazů).
+
+Živá vložení mohou přes `acapGetShortCutActionState`, `acapRunShortCutAction` a `acapSubscribeShortCutActionState` v `@mlightcad/cad-simple-viewer` řídit stejné akce zpět / znovu / smazat jako zkratkový panel bez zobrazení nativního pruhu. Mazání stále dává přednost vybraným překryvům značek/měření a ve stejném volání nezařadí mazání CAD entit.
+:::
 
 ::: info Signály životního cyklu hostitelského mostu HTML prohlížeče
 Vložení u důvěryhodného hostitele nyní dostávají přídavné události `lifecycle` `postMessage` (`AcExHtmlHostLifecycleState` v `@mlightcad/cad-html-core`) pro start, přístupové brány, připravenost příkazů, první vykreslenou scénu a selhání načtení. `hello` zopakuje aktuální životní cyklus. Připravenost scény nečeká na ostatní rozvržení, OSNAP ani asynchronní textury. Nechte iframe o velikosti pod překryvem. Stávající provoz `ready` / příkazů se nemění. Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#lifecycle-stages).
@@ -46,6 +76,7 @@ Hostitelé závislí na dřívějším výchozím vždy zapnutém zjednodušení
 ::: info Konfigurovatelná přiřazení myši
 Vydání přidává také `AcApSettings.mouseBindings`. Vestavěná gesta zachovávají dosavadní ovládání. Kód vytvářející úplný objekt `AcApSettings` musí přidat `mouseBindings`, například `mouseBindings: acapDefaultMouseBindings()`; při použití `Partial<AcApSettings>` není změna nutná. Hostitel může částečné výchozí hodnoty před předáním do `configure` ověřit pomocí `acapResolveMouseBindings`. Uložené nastavení myši má přednost před hodnotami hostitele; obnovením vestavěných hodnot a uložením dialogu se tyto hodnoty stanou uživatelskou předvolbou.
 :::
+
 
 ## 1.8.2: Předvolby navigace a UCS
 
@@ -256,7 +287,7 @@ Pokud soubory z CDN (jsDelivr, unpkg, …) připínáte na konkrétní verzi, up
 ```
 
 ::: tip Název repozitáře se nezměnil
-GitHub repozitář je stále [`mlightcad/cad-viewer`](https://github.com/mlightcad/cad-viewer) a dokumentační web i živá dema si zachovávají stávající cesty. Změnil se pouze **název balíčku na npm**, takže všechny odkazy na repozitář a issue v této příručce fungují dál.
+GitHub repozitář je nyní [`mlightcad/mlightcad`](https://github.com/mlightcad/mlightcad) (dříve `mlightcad/cad-viewer`). Cesta živého dema CAD Editoru je `/mlightcad/cad-editor/` (stará `/mlightcad/cad-viewer/` přesměrovává). V 1.8.0 se změnil pouze **název balíčku na npm**; odkazy na repozitář a issue v této příručce používají aktuální URL repozitáře.
 :::
 :::
 
@@ -299,7 +330,7 @@ Od vydání s touto změnou `cad.blocks` poskytuje u každého bloku `entityCoun
 :::
 
 ::: info SVG File → Open
-Od verze **1.8.0** lze `.svg` otevřít jako výkres přes File → Open / `openDocument` / `openUrl`. Konverze je v novém balíčku [`@mlightcad/cad-svg-converter`](https://github.com/mlightcad/cad-viewer/tree/main/packages/cad-svg-converter). `initializeCadViewer` v `cad-editor` jej registruje automaticky; při samotném `cad-simple-viewer` zavolejte jednou `registerSvgConverter()`. Export zůstává `csvg` v `cad-svg-plugin`.
+Od verze **1.8.0** lze `.svg` otevřít jako výkres přes File → Open / `openDocument` / `openUrl`. Konverze je v novém balíčku [`@mlightcad/cad-svg-converter`](https://github.com/mlightcad/mlightcad/tree/main/packages/cad-svg-converter). `initializeCadViewer` v `cad-editor` jej registruje automaticky; při samotném `cad-simple-viewer` zavolejte jednou `registerSvgConverter()`. Export zůstává `csvg` v `cad-svg-plugin`.
 :::
 
 ::: info Export HTML/PDF ve výchozím nastavení přeskakuje prázdná rozvržení

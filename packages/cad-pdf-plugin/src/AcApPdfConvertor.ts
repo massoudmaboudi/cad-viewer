@@ -39,11 +39,12 @@ export class AcApPdfConvertor {
 
     await AcApDocManager.instance.withBusyIndicator(async () => {
       const db = context.doc.database
-      const displayBox = await acapCaptureModelFitBox(
-        context.view,
-        db,
-        resolved.modelSpaceFit
-      )
+      // Display uses the live view box. Smart/Extents omit host fitBox so the
+      // PDF pipeline frames from XCLIP-aware drawable boxes (matches headless).
+      const displayBox =
+        resolved.modelSpaceFit === 'display'
+          ? await acapCaptureModelFitBox(context.view, db, 'display')
+          : undefined
       const bytes = await acexPdfExportDatabase(db, {
         ...resolved,
         title: context.doc.fileName || context.doc.docTitle,

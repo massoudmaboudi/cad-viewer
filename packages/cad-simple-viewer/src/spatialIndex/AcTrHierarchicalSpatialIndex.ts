@@ -65,6 +65,13 @@ export class AcTrHierarchicalSpatialIndex implements AcTrSpatialIndex {
   private readonly rootIndex: AcTrSpatialIndex<AcEdSpatialQueryResultItem>
   private readonly childIndexes = new Map<string, AcTrSpatialIndex>()
   private readonly lazyChildren = new Map<string, AcTrLazySpatialChildren>()
+  /**
+   * Root ids whose smart-extents candidate is the clipped root AABB only
+   * (keep-interior XCLIP). Expanding their child boxes reintroduces dense
+   * left/right leaf clusters that peel a neighboring sheet out of Zoom Smart
+   * / PDF fitBox.
+   */
+  private readonly smartExtentsRootOnly = new Set<string>()
 
   /**
    * Creates a hierarchical spatial index instance.
@@ -155,6 +162,7 @@ export class AcTrHierarchicalSpatialIndex implements AcTrSpatialIndex {
     this.rootIndex.removeById(id)
     this.childIndexes.delete(id)
     this.lazyChildren.delete(id)
+    this.smartExtentsRootOnly.delete(id)
   }
 
   /**
@@ -168,6 +176,16 @@ export class AcTrHierarchicalSpatialIndex implements AcTrSpatialIndex {
     this.childIndexes.forEach(i => i.clear())
     this.childIndexes.clear()
     this.lazyChildren.clear()
+    this.smartExtentsRootOnly.clear()
+  }
+
+  /**
+   * Prefer this root's AABB (not its child leaves) when collecting smart-extents
+   * candidates. Used for keep-interior XCLIP'd INSERTs after clip-window
+   * tightening.
+   */
+  markSmartExtentsRootOnly(id: AcDbObjectId): void {
+    this.smartExtentsRootOnly.add(id)
   }
 
   /**
@@ -296,6 +314,28 @@ export class AcTrHierarchicalSpatialIndex implements AcTrSpatialIndex {
   }
 
   /**
+   * Flattened boxes for Zoom Smart / PDF Smart fitBox.
+   *
+   * Same as {@link all} except keep-interior XCLIP roots marked via
+   * {@link markSmartExtentsRootOnly} contribute only their clipped root AABB.
+   * Expanding those child leaves recreates dense per-sheet clusters that
+   * majority-gap peeling collapses onto a single frame.
+   */
+  allForSmartExtents(): AcEdSpatialQueryResultItem[] {
+    const result: AcEdSpatialQueryResultItem[] = []
+    for (const hit of this.rootIndex.all()) {
+      if (this.smartExtentsRootOnly.has(hit.id)) {
+        result.push(hit as AcEdSpatialQueryResultItem)
+        continue
+      }
+      const child = this.childIndexes.get(hit.id)
+      if (child) result.push(...child.all())
+      else result.push(hit as AcEdSpatialQueryResultItem)
+    }
+    return result
+  }
+
+  /**
    * Async variant of {@link all} that yields while flattening large child
    * indexes so smart-extents collection does not freeze the UI thread.
    *
@@ -306,12 +346,36 @@ export class AcTrHierarchicalSpatialIndex implements AcTrSpatialIndex {
   async allAsync(work?: {
     maybeYield(): Promise<void>
   }): Promise<AcEdSpatialQueryResultItem[]> {
+    return this.collectAllAsync(work, false)
+  }
+
+  /**
+   * Async variant of {@link allForSmartExtents}.
+   */
+  async allForSmartExtentsAsync(work?: {
+    maybeYield(): Promise<void>
+  }): Promise<AcEdSpatialQueryResultItem[]> {
+    return this.collectAllAsync(work, true)
+  }
+
+  private async collectAllAsync(
+    work: { maybeYield(): Promise<void> } | undefined,
+    smartExtents: boolean
+  ): Promise<AcEdSpatialQueryResultItem[]> {
     const result: AcEdSpatialQueryResultItem[] = []
     let sinceYield = 0
     const roots = this.rootIndex.all()
 
     for (let r = 0; r < roots.length; r++) {
       const hit = roots[r]!
+      if (smartExtents && this.smartExtentsRootOnly.has(hit.id)) {
+        result.push(hit as AcEdSpatialQueryResultItem)
+        sinceYield++
+        if (work && (sinceYield & 0x7ff) === 0x7ff) {
+          await work.maybeYield()
+        }
+        continue
+      }
       const child = this.childIndexes.get(hit.id)
       if (child) {
         const children = child.all()

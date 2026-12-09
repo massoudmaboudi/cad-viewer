@@ -241,7 +241,9 @@ function renderHostUi(_state: AcExHtmlHostState) {
 |-------|---------|
 | `{ type: 'get-state' }` | إرجاع `AcExHtmlHostState` الحالي |
 | `{ type: 'set-navigation', mode }` | `'select' \| 'pan' \| 'zoom-window'` |
-| `{ type: 'zoom', mode }` | `'saved' \| 'extents' \| 'smart' \| 'in' \| 'out'` |
+| `{ type: 'set-orbit', enabled }` | تمكين / تعطيل المدار ثلاثي الأبعاد في مساحة النموذج (`unsupported` عند عدم توفر التصدير ثلاثي الأبعاد / التخطيط) |
+| `{ type: 'set-chrome', target, visible }` | `'main-toolbar' \| 'shortcut-toolbar' \| 'viewcube'` — رؤية مستقلة لعناصر الواجهة |
+| `{ type: 'zoom', mode, step? }` | `'saved' \| 'extents' \| 'smart'`، أو `'in' \| 'out'` مع مضاعف `step` اختياري (`> 1`، الافتراضي `1.2`) |
 | `{ type: 'cancel' }` | إلغاء الأداة النشطة |
 | `{ type: 'layer-panel', open }` | فتح / إغلاق درج الطبقات |
 | `{ type: 'set-layer', name, visible }` | تبديل طبقة واحدة |
@@ -261,7 +263,8 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'undo' }` / `'redo'` / `'erase'` | السجل / مسح التحديد |
 | `{ type: 'selection-color' }` / `'selection-text-height'` | يفتح محرّرات داخل iframe → `awaiting-user` |
 | `{ type: 'set-theme', theme }` | `'dark' \| 'light'` |
-| `{ type: 'toggle-background' }` | تبديل حبر اللوحة / الخلفية |
+| `{ type: 'toggle-background' }` | تبديل حبر اللوحة / الخلفية. مع تجاوز RGB يعكس ذلك اللون في مكانه (قابل للعكس) |
+| `{ type: 'set-background', color }` | تجاوز RGB بصيغة `#RRGGBB`، أو `null` لاستعادة خلفية التخطيط الطبيعية |
 | `{ type: 'set-locale', locale }` | لغة العارض دون اتصال (`en`, `zh`, …) |
 | `{ type: 'set-simulated-mouse', enabled }` | وضع الماوس المحاكى للمس |
 | `{ type: 'set-ortho', enabled }` | وضع المتعامد |
@@ -286,6 +289,12 @@ function renderHostUi(_state: AcExHtmlHostState) {
   layers: { name: string; visible: boolean }[]
   layerPanelOpen: boolean
   navigation: 'select' | 'pan' | 'zoom-window'
+  orbit: { available: boolean; active: boolean }
+  chrome: {
+    mainToolbar: boolean
+    shortcutToolbar: boolean
+    viewCube: { requested: boolean; effective: boolean }
+  }
   camera: { centerX: number; centerY: number; zoom: number }
   measurement: { mode; visible; panelOpen } | null
   markup: { mode; visible; panelOpen } | null
@@ -295,6 +304,10 @@ function renderHostUi(_state: AcExHtmlHostState) {
     locale: string
     simulatedMouse: boolean
     backgroundSwapped: boolean
+    /** لون RGB المعروض فعليًا بالصيغة `#RRGGBB`. */
+    backgroundColor: string
+    /** تجاوز RGB صريح، أو null عند اتباع خلفية التخطيط. */
+    backgroundOverride: string | null
     ortho: boolean
     polar: boolean
     polarAngle: number | null
@@ -369,4 +382,4 @@ document.getElementById('btn-extents')!.onclick = () => {
 * [إنشاء عارض ويب سحابي لملفات DWG](./cloud-dwg-web-viewer) — حزم ACEX متعددة الملفات والاستضافة الثابتة
 * [الإضافات المدمجة](./built-in-plugins) — نظرة على `cad-html-plugin`
 * [نظام الإضافات](./plugin-system) — كيف تُسجَّل إضافات التصدير
-* أنواع الحزمة: [`AcExHtmlHostBridge.ts`](https://github.com/mlightcad/cad-viewer/blob/main/packages/cad-html-core/src/AcExHtmlHostBridge.ts) في `@mlightcad/cad-html-core`
+* أنواع الحزمة: [`AcExHtmlHostBridge.ts`](https://github.com/mlightcad/mlightcad/blob/main/packages/cad-html-core/src/AcExHtmlHostBridge.ts) في `@mlightcad/cad-html-core`

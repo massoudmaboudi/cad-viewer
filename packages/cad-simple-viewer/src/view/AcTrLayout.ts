@@ -1267,7 +1267,7 @@ export class AcTrLayout {
    * @returns Flat list of finite world XY boxes.
    */
   collectSpatialExtentBoxes(): AcEdSpatialQueryResultItem[] {
-    return this._spatialIndex.all().filter(isFiniteSpatialBBox)
+    return this._spatialIndex.allForSmartExtents().filter(isFiniteSpatialBBox)
   }
 
   /**
@@ -1279,7 +1279,7 @@ export class AcTrLayout {
   async collectSpatialExtentBoxesAsync(work: {
     maybeYield(): Promise<void>
   }): Promise<AcEdSpatialQueryResultItem[]> {
-    const all = await this._spatialIndex.allAsync(work)
+    const all = await this._spatialIndex.allForSmartExtentsAsync(work)
     const result: AcEdSpatialQueryResultItem[] = []
     for (let i = 0; i < all.length; i++) {
       const item = all[i]!
@@ -1396,6 +1396,17 @@ export class AcTrLayout {
     if (this.skipSpatialIndex) {
       return
     }
+    const spatialClip = (
+      entity.userData as {
+        spatialClip?: { inverted?: boolean }
+      }
+    ).spatialClip
+    // Keep-interior XCLIP: smart extents must use the clipped root window,
+    // not thousands of interior child leaves (those peel a neighbor sheet).
+    const xclipRootOnly = !!(spatialClip && !spatialClip.inverted)
+    if (xclipRootOnly) {
+      this._spatialIndex.markSmartExtentsRootOnly(entity.objectId)
+    }
     const lazyChildren = (
       entity.userData as { lazySpatialChildren?: AcTrLazySpatialChildren }
     ).lazySpatialChildren
@@ -1423,7 +1434,17 @@ export class AcTrLayout {
       id: AcDbObjectId
     }
 
-    if (spatialIndexChildBoxes && spatialIndexChildBoxes.length > 0) {
+    // Prefer the clip-tight entity box as the smart-extents root so a later
+    // child-index refresh cannot re-inflate past the XCLIP window.
+    if (xclipRootOnly) {
+      rootBox = {
+        minX: entity.wcsBbox.min.x,
+        minY: entity.wcsBbox.min.y,
+        maxX: entity.wcsBbox.max.x,
+        maxY: entity.wcsBbox.max.y,
+        id: entity.objectId
+      }
+    } else if (spatialIndexChildBoxes && spatialIndexChildBoxes.length > 0) {
       const union = unionSpatialQueryItems(spatialIndexChildBoxes)
       rootBox = {
         minX: union.minX,
@@ -1470,7 +1491,11 @@ export class AcTrLayout {
         id: entity.objectId
       })
 
-      if (spatialIndexChildBoxes && spatialIndexChildBoxes.length > 0) {
+      if (
+        !xclipRootOnly &&
+        spatialIndexChildBoxes &&
+        spatialIndexChildBoxes.length > 0
+      ) {
         entity.wcsBbox.min.set(rootBox.minX, rootBox.minY, entity.wcsBbox.min.z)
         entity.wcsBbox.max.set(rootBox.maxX, rootBox.maxY, entity.wcsBbox.max.z)
       }

@@ -1,6 +1,6 @@
 {
   "name": "@mlightcad/cad-simple-viewer-cli",
-  "version": "1.8.2",
+  "version": "1.8.4",
   "description": "AcCoreConsole-style headless CLI: run .scr command scripts against DXF/DWG drawings",
   "license": "MIT",
   "type": "module",
@@ -22,12 +22,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/mlightcad/cad-viewer.git",
+    "url": "https://github.com/mlightcad/mlightcad.git",
     "directory": "packages/cad-simple-viewer-cli"
   },
-  "homepage": "https://github.com/mlightcad/cad-viewer/tree/main/packages/cad-simple-viewer-cli",
+  "homepage": "https://github.com/mlightcad/mlightcad/tree/main/packages/cad-simple-viewer-cli",
   "bugs": {
-    "url": "https://github.com/mlightcad/cad-viewer/issues"
+    "url": "https://github.com/mlightcad/mlightcad/issues"
   },
   "keywords": [
     "autocad",
@@ -57,10 +57,10 @@
     "@mlightcad/pdf-renderer": "workspace:*",
     "@mlightcad/cad-simple-viewer": "workspace:*",
     "@mlightcad/cad-svg-plugin": "workspace:*",
-    "@mlightcad/data-model": "1.16.15",
-    "@mlightcad/libredwg-converter": "3.16.15",
-    "@mlightcad/mtext-parser": "1.5.7",
-    "@mlightcad/mtext-renderer": "0.13.13",
+    "@mlightcad/data-model": "1.16.19",
+    "@mlightcad/libredwg-converter": "3.16.19",
+    "@mlightcad/mtext-parser": "1.5.8",
+    "@mlightcad/mtext-renderer": "0.13.15",
     "commander": "^12.1.0",
     "playwright": "^1.49.1"
   },

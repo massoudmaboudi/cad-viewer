@@ -102,7 +102,7 @@ describe('acexPdfBuildRendererOptions', () => {
     ).toBeUndefined()
   })
 
-  it('applies a host framing box for display, extents, and smart', () => {
+  it('applies a host framing box for display only', () => {
     const db = createDb()
     expect(
       acexPdfBuildRendererOptions(db, {
@@ -111,20 +111,21 @@ describe('acexPdfBuildRendererOptions', () => {
         glyphProvider: stubGlyphs
       }).fitBox
     ).toEqual(displayBox)
+    // Smart/Extents ignore host boxes — PDF drawable framing (XCLIP-aware).
     expect(
       acexPdfBuildRendererOptions(db, {
         modelSpaceFit: 'extents',
         displayBox,
         glyphProvider: stubGlyphs
       }).fitBox
-    ).toEqual(displayBox)
+    ).toBeUndefined()
     expect(
       acexPdfBuildRendererOptions(db, {
         modelSpaceFit: 'smart',
         displayBox,
         glyphProvider: stubGlyphs
       }).fitBox
-    ).toEqual(displayBox)
+    ).toBeUndefined()
     expect(
       acexPdfBuildRendererOptions(db, {
         modelSpaceFit: 'extents',
@@ -163,10 +164,11 @@ describe('acexPdfBuildRendererOptions', () => {
         }).fitBox
       ).toBeUndefined()
     }
-    // Current-space-only export may keep the host box (paper pages ignore it).
+    // Current-space-only Display export may keep the host box (paper pages
+    // ignore it). Smart/Extents never apply a host box.
     expect(
       acexPdfBuildRendererOptions(db, {
-        modelSpaceFit: 'smart',
+        modelSpaceFit: 'display',
         exportLayouts: false,
         displayBox: paperBox,
         glyphProvider: stubGlyphs

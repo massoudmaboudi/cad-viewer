@@ -533,4 +533,46 @@ describe('AcTrHierarchicalSpatialIndex', () => {
     })
     expect(boxes).toEqual([{ minX: 0, minY: 0, maxX: 10, maxY: 10, id: 'part' }])
   })
+
+  test('allForSmartExtents keeps XCLIP roots instead of expanding child leaves', () => {
+    const spatialIndex = new AcTrHierarchicalSpatialIndex()
+    // Two neighboring A0-ish XCLIP windows (left / right sheet).
+    spatialIndex.insert({
+      minX: 0,
+      minY: 0,
+      maxX: 600,
+      maxY: 420,
+      id: 'LEFT'
+    })
+    spatialIndex.insert({
+      minX: 700,
+      minY: 0,
+      maxX: 1300,
+      maxY: 420,
+      id: 'RIGHT'
+    })
+    const leftLeaves = Array.from({ length: 40 }, (_, i) => ({
+      minX: 10 + (i % 8) * 70,
+      minY: 10 + Math.floor(i / 8) * 80,
+      maxX: 40 + (i % 8) * 70,
+      maxY: 40 + Math.floor(i / 8) * 80,
+      id: `L${i}`
+    }))
+    const rightLeaves = Array.from({ length: 40 }, (_, i) => ({
+      minX: 710 + (i % 8) * 70,
+      minY: 10 + Math.floor(i / 8) * 80,
+      maxX: 740 + (i % 8) * 70,
+      maxY: 40 + Math.floor(i / 8) * 80,
+      id: `R${i}`
+    }))
+    spatialIndex.ensureChildIndex('LEFT', leftLeaves)
+    spatialIndex.ensureChildIndex('RIGHT', rightLeaves)
+    spatialIndex.markSmartExtentsRootOnly('LEFT')
+    spatialIndex.markSmartExtentsRootOnly('RIGHT')
+
+    expect(spatialIndex.all().length).toBe(80)
+    const smart = spatialIndex.allForSmartExtents()
+    expect(smart).toHaveLength(2)
+    expect(smart.map(b => b.id).sort()).toEqual(['LEFT', 'RIGHT'])
+  })
 })

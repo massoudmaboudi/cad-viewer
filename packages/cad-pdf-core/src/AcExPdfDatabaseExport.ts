@@ -28,11 +28,11 @@ export interface AcExPdfDatabaseExportOptions extends AcExPdfExportOptions {
   /** Font name substitutions passed to the glyph engine. */
   fontMapping?: AcGiFontMapping
   /**
-   * Host-provided WCS box for model-space framing. The browser plugin fills
-   * this from the live view so PDF matches canvas Zoom Display / Extents /
-   * Smart. Headless exporters omit it; `'display'` then falls back to smart
-   * drawable clustering, while `'extents'` / `'smart'` use the PDF drawable
-   * union / cluster.
+   * Host-provided WCS box for model-space **Display** framing (live view).
+   * Only applied when {@link AcExPdfExportOptions.modelSpaceFit} is
+   * `'display'`. Smart / Extents use the PDF drawable cluster / union (with
+   * XCLIP-aware INSERT framing) so multi-sheet xrefs are not collapsed to a
+   * single clip window by canvas smart-extents peeling.
    */
   displayBox?: AcExPdfFitBox
   /**
@@ -87,12 +87,14 @@ export function acexPdfBuildRendererOptions(
     pdfOptions.textFontResolver = options.textFontResolver
   }
 
-  if (options.displayBox) {
+  // Display framing only: Smart/Extents must use PDF drawable boxes so
+  // keep-interior XCLIP INSERTs (framingBox) frame every visible sheet.
+  // Canvas smart-extents can still peel a neighboring sheet when leaf boxes
+  // dominate; headless export already proved the drawable path is correct.
+  if (options.displayBox && resolved.modelSpaceFit === 'display') {
     // Host framing must use coordinates from the space being framed.
     // When exporting all layouts from paper space, the active view box is in
     // paper WCS — applying that box to the model-space page would be wrong.
-    // Omit fitBox so the model page falls back to PDF drawable union/cluster;
-    // paper pages already ignore model-space fitBox in exportAllLayouts.
     const inModelSpace =
       db.currentSpaceId === db.tables.blockTable.modelSpace.objectId
     if (inModelSpace || !resolved.exportLayouts) {

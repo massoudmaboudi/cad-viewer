@@ -12,10 +12,11 @@ export const pdfExportDialogCopy: Record<AcApLocale, Record<string, string>> = {
       'Export the extents of all objects in the current space',
     modelSpaceSmart: 'Smart',
     modelSpaceSmartHint:
-      'Export the primary drawing area, ignoring far outlier geometry',
+      'Model space only: export the primary drawing area, ignoring far outliers',
     paperSpaceSection: 'Paper space',
     exportLayouts: 'Export layouts',
-    exportLayoutsHint: 'Include paper-space layouts as additional PDF pages',
+    exportLayoutsHint:
+      'Add each paper-space layout as a PDF page using its plot settings (AutoCAD Layout)',
     exportEmptyLayouts: 'Export empty layouts',
     exportEmptyLayoutsHint:
       'Include paper-space layouts that have no drawing content as blank PDF pages',
@@ -44,10 +45,11 @@ export const pdfExportDialogCopy: Record<AcApLocale, Record<string, string>> = {
     modelSpaceExtents: '范围',
     modelSpaceExtentsHint: '导出当前空间中所有对象的范围',
     modelSpaceSmart: '智能',
-    modelSpaceSmartHint: '自动过滤离群几何，导出主要图形区域',
+    modelSpaceSmartHint: '仅作用于模型空间：过滤离群几何，导出主要图形区域',
     paperSpaceSection: '图纸空间',
     exportLayouts: '导出布局',
-    exportLayoutsHint: '将图纸空间布局作为额外的 PDF 页面导出',
+    exportLayoutsHint:
+      '按各布局的打印设置（AutoCAD 布局出图）将图纸空间导出为额外 PDF 页面',
     exportEmptyLayouts: '导出空布局',
     exportEmptyLayoutsHint:
       '将没有任何图形内容的图纸空间布局导出为空白 PDF 页面',
@@ -77,11 +79,11 @@ export const pdfExportDialogCopy: Record<AcApLocale, Record<string, string>> = {
       '現在の空間にあるすべてのオブジェクトの範囲を書き出します',
     modelSpaceSmart: 'スマート',
     modelSpaceSmartHint:
-      '離れた外れ値ジオメトリを除外し、主要な作図範囲を書き出します',
+      'モデル空間のみ: 離れた外れ値を除外し、主要な作図範囲を書き出します',
     paperSpaceSection: 'ペーパー空間',
     exportLayouts: 'レイアウトを書き出す',
     exportLayoutsHint:
-      'ペーパー空間のレイアウトを追加の PDF ページとして含めます',
+      '各レイアウトの印刷設定（AutoCAD のレイアウト印刷）でペーパー空間を追加の PDF ページとして含めます',
     exportEmptyLayouts: '空のレイアウトを書き出す',
     exportEmptyLayoutsHint:
       '図形のないペーパー空間レイアウトを空白の PDF ページとして含めます',
@@ -110,10 +112,12 @@ export const pdfExportDialogCopy: Record<AcApLocale, Record<string, string>> = {
     modelSpaceExtents: '범위',
     modelSpaceExtentsHint: '현재 공간에 있는 모든 객체의 범위 내보내기',
     modelSpaceSmart: '스마트',
-    modelSpaceSmartHint: '멀리 떨어진 이상 기하를 제외하고 주요 도면 영역 내보내기',
+    modelSpaceSmartHint:
+      '모형 공간 전용: 멀리 떨어진 이상 기하를 제외하고 주요 도면 영역 내보내기',
     paperSpaceSection: '도면 공간',
     exportLayouts: '배치 내보내기',
-    exportLayoutsHint: '도면 공간 배치를 추가 PDF 페이지로 포함',
+    exportLayoutsHint:
+      '각 배치의 플롯 설정(AutoCAD 배치 플롯)으로 도면 공간을 추가 PDF 페이지로 포함',
     exportEmptyLayouts: '빈 배치 내보내기',
     exportEmptyLayoutsHint:
       '도면 내용이 없는 도면 공간 배치를 빈 PDF 페이지로 포함',
@@ -145,11 +149,11 @@ export const pdfExportDialogCopy: Record<AcApLocale, Record<string, string>> = {
       'Geçerli alandaki tüm nesnelerin kapsamını dışa aktar',
     modelSpaceSmart: 'Akıllı',
     modelSpaceSmartHint:
-      'Uzak aykırı geometriyi yok sayarak ana çizim alanını dışa aktar',
+      'Yalnızca model alanı: uzak aykırı geometriyi yok sayarak ana çizim alanını dışa aktar',
     paperSpaceSection: 'Kağıt alanı',
     exportLayouts: 'Yerleşimleri dışa aktar',
     exportLayoutsHint:
-      'Kağıt alanı yerleşimlerini ek PDF sayfaları olarak dahil et',
+      'Her yerleşimin çizdirme ayarlarıyla (AutoCAD Yerleşim çizdirme) kağıt alanını ek PDF sayfaları olarak dahil et',
     exportEmptyLayouts: 'Boş yerleşimleri dışa aktar',
     exportEmptyLayoutsHint:
       'Çizim içeriği olmayan kağıt alanı yerleşimlerini boş PDF sayfaları olarak dahil et',
@@ -180,11 +184,11 @@ export const pdfExportDialogCopy: Record<AcApLocale, Record<string, string>> = {
       'Exportovat rozsah všech objektů v aktuálním prostoru',
     modelSpaceSmart: 'Chytrý',
     modelSpaceSmartHint:
-      'Exportovat hlavní oblast výkresu a ignorovat odlehlou geometrii',
+      'Pouze modelový prostor: exportovat hlavní oblast výkresu a ignorovat odlehlou geometrii',
     paperSpaceSection: 'Výkresový prostor',
     exportLayouts: 'Exportovat rozvržení',
     exportLayoutsHint:
-      'Zahrnout rozvržení výkresového prostoru jako další stránky PDF',
+      'Přidat každé rozvržení výkresového prostoru jako stránku PDF podle jeho nastavení tisku (AutoCAD Layout)',
     exportEmptyLayouts: 'Exportovat prázdná rozvržení',
     exportEmptyLayoutsHint:
       'Zahrnout rozvržení výkresového prostoru bez kreslicího obsahu jako prázdné stránky PDF',
@@ -214,10 +218,11 @@ export const pdfExportDialogCopy: Record<AcApLocale, Record<string, string>> = {
     modelSpaceExtentsHint: 'تصدير امتدادات جميع الكائنات في المساحة الحالية',
     modelSpaceSmart: 'ذكي',
     modelSpaceSmartHint:
-      'تصدير منطقة الرسم الرئيسية مع تجاهل الأشكال الهندسية الشاذة البعيدة',
+      'لمساحة النموذج فقط: تصدير منطقة الرسم الرئيسية مع تجاهل الأشكال الهندسية الشاذة البعيدة',
     paperSpaceSection: 'مساحة الورق',
     exportLayouts: 'تصدير المخططات',
-    exportLayoutsHint: 'تضمين مخططات مساحة الورق كصفحات PDF إضافية',
+    exportLayoutsHint:
+      'إضافة كل مخطط مساحة ورق كصفحة PDF باستخدام إعدادات الطباعة لذلك المخطط (تخطيط AutoCAD)',
     exportEmptyLayouts: 'تصدير المخططات الفارغة',
     exportEmptyLayoutsHint:
       'تضمين مخططات مساحة الورق بلا محتوى رسم كصفحات PDF فارغة',

@@ -336,6 +336,20 @@ export default {
       description:
         'Geçerli çizime harici başvuru olarak bir DWG veya DXF çizimi ekler'
     },
+    clip: {
+      description:
+        'Seçili görüntüleri, blokları veya harici başvuruları belirtilen sınıra göre kırpar',
+      prompt: 'Nesneleri seçin'
+    },
+    imageclip: {
+      description: 'Seçili görüntünün görüntüsünü belirtilen sınıra göre kırpar',
+      prompt: 'Nesneleri seçin'
+    },
+    xclip: {
+      description:
+        'Seçili harici başvurunun veya blok başvurusunun görüntüsünü belirtilen sınıra göre kırpar',
+      prompt: 'Nesneleri seçin'
+    },
     gripcolor: {
       description:
         'Seçili nesneler üzerinde görüntülenen seçilmemiş tutamaçların rengini ayarlar'
@@ -408,6 +422,17 @@ export default {
     hpislanddetection: {
       description:
         'Yeni oluşturulan tarama sınırları içindeki adaların nasıl işleneceğini denetler'
+    },
+    hpislanddetectionmode: {
+      description:
+        'Yeni taramalarda ada algılamasının açık olup olmadığını denetler'
+    },
+    hporigin: {
+      description: 'Varsayılan tarama deseni orijin noktasını ayarlar'
+    },
+    hporiginmode: {
+      description:
+        'Varsayılan tarama orijininin nasıl belirleneceğini denetler'
     },
     hplayer: {
       description:
@@ -561,6 +586,9 @@ export default {
     },
     modelbkcolor: {
       description: 'Model alanı çizim alanının arka plan rengini ayarlar'
+    },
+    northdirection: {
+      description: 'WCS Y ekseni ile ızgara kuzeyi arasındaki açıyı belirtir'
     },
     leader: {
       description: 'Açıklamayı bir öğeye bağlayan bir kılavuz çizgisi oluşturur'
@@ -738,6 +766,10 @@ export default {
       description:
         'Şerit paletinin açık mı kapalı mı olduğunu gösterir (salt okunur)'
     },
+    rollovertips: {
+      description:
+        'İmleç bir nesnenin üzerindeyken geçiş araç ipuçlarının görüntülenmesini denetler'
+    },
     markuptext: {
       description: 'Metin işareti yerleştirir'
     },
@@ -792,6 +824,13 @@ export default {
     },
     select: {
       description: 'Varlıkları seçer'
+    },
+    selectioneffect: {
+      description:
+        'Nesneler seçildiğinde kullanılan görsel efekti denetler'
+    },
+    selectioneffectcolor: {
+      description: 'Parlayan seçim vurgusunun rengini ayarlar'
     },
     shortcutmenu: {
       description:

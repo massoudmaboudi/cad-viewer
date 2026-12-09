@@ -1,3 +1,4 @@
+import { AcGeBox2d } from '@mlightcad/data-model'
 import { PDFDocument, PDFRawStream } from 'pdf-lib'
 import pako from 'pako'
 
@@ -234,6 +235,50 @@ describe('AcPdfDocumentWriter extents', () => {
     // Must paint geometry (not an empty page from 1:1 Layout at origin).
     expect(text).toMatch(/ m/)
     expect(text).toMatch(/ l/)
+  })
+
+  it('frames an XCLIP’d INSERT by the clip window, not the full block AABB', async () => {
+    // Model-space sheet: one XCLIP’d xref whose unclipped children span two
+    // adjacent A0 sheets, while the keep-interior clip covers only the first.
+    // Framing from entity.box used to MediaBox both sheets and truncate page 1.
+    const insert = new AcPdfEntity()
+    insert.entityType = 'INSERT'
+    insert.userData = {
+      spatialClip: {
+        points: [
+          { x: 0, y: 0 },
+          { x: 1189, y: 0 },
+          { x: 1189, y: 841 },
+          { x: 0, y: 841 }
+        ],
+        displayBoundary: true
+      }
+    }
+    insert.box.min.set(0, 0)
+    insert.box.max.set(2400, 841)
+    insert.addOp({
+      kind: 'stroke',
+      points: [
+        { x: 0, y: 0 },
+        { x: 2400, y: 841 }
+      ],
+      style: { rgb: { r: 0, g: 0, b: 0 }, opacity: 1, lineWidth: 0 }
+    })
+
+    const bytes = await AcPdfDocumentWriter.write([insert], {
+      insunits: 4,
+      background: 'none',
+      frameMode: 'union'
+    })
+    const size = await pageSize(bytes)
+    const clipBox = new AcGeBox2d()
+    clipBox.min.set(0, 0)
+    clipBox.max.set(1189, 841)
+    const oneSheet = computePageLayout(clipBox, { insunits: 4 })
+    // Must match one A0 sheet (±padding), not the two-sheet unclipped span.
+    expect(size.width).toBeCloseTo(oneSheet.pageWidth, 0)
+    expect(size.height).toBeCloseTo(oneSheet.pageHeight, 0)
+    expect(size.width / size.height).toBeLessThan(2)
   })
 
   it('frames using an explicit fitBox even when drawable union is huge', async () => {

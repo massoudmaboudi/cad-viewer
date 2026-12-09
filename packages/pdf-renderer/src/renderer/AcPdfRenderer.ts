@@ -1062,11 +1062,19 @@ export class AcPdfRenderer implements AcGiRenderer<AcPdfEntity> {
   image(blob: Blob, style: AcGiImageStyle) {
     const entity = new AcPdfEntity()
     const key = imageOpCacheKey(blob, style)
+    const finishImage = (op: Extract<AcPdfOp, { kind: 'image' }> | null) => {
+      if (!op) {
+        return
+      }
+      applyImageOp(entity, op)
+      // Async decode often completes after the INSERT/entity CTM was already
+      // applied to an empty box. Rebase the fresh local/WCS image box so
+      // framing matches paint (same pattern as async mtext glyphs).
+      entity.rebaseLocalBoxThroughMatrix()
+    }
     const cached = this._imageOpCache.get(key)
     if (cached !== undefined) {
-      if (cached) {
-        applyImageOp(entity, cached)
-      }
+      finishImage(cached)
       return this.pushEntity(entity)
     }
     const inflight = this._imageOpInflight.get(key)
@@ -1077,19 +1085,11 @@ export class AcPdfRenderer implements AcGiRenderer<AcPdfEntity> {
         return op
       })
       this._imageOpInflight.set(key, render)
-      const pending = render.then(op => {
-        if (op) {
-          applyImageOp(entity, op)
-        }
-      })
+      const pending = render.then(finishImage)
       this.trackPending(pending)
       return this.pushEntity(entity)
     }
-    const pending = inflight.then(op => {
-      if (op) {
-        applyImageOp(entity, op)
-      }
-    })
+    const pending = inflight.then(finishImage)
     this.trackPending(pending)
     return this.pushEntity(entity)
   }

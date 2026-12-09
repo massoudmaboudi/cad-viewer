@@ -408,6 +408,9 @@ function splitDominantCluster(
 /**
  * Collects one framing candidate per visible drawable subtree (INSERT parent
  * box, not every TEXT leaf). Empty point boxes are skipped.
+ *
+ * Uses {@link AcPdfEntity.framingBox} so keep-interior XCLIP shrinks INSERT
+ * candidates to the visible clip window instead of the full block AABB.
  */
 function collectDrawableCandidates(
   entities: AcPdfEntity[]
@@ -417,7 +420,7 @@ function collectDrawableCandidates(
     if (!entity.visible) {
       return
     }
-    const box = entity.box
+    const box = entity.framingBox()
     if (
       !box.isEmpty() &&
       Number.isFinite(box.min.x) &&

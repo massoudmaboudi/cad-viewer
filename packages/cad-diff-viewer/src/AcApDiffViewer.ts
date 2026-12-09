@@ -97,6 +97,14 @@ export interface AcApDiffViewerOptions {
   baseUrl?: string
   /** Worker script URLs forwarded to {@link AcApDocManager}. */
   webworkerFileUrls?: AcApWebworkerFiles
+  /**
+   * Render MText on the main thread instead of the worker pool.
+   *
+   * Worker mode is faster but every pool worker parses mesh fonts on its own,
+   * so text-heavy drawings can exhaust the renderer's memory. Default `true`,
+   * matching the editor component.
+   */
+  useMainThreadDraw?: boolean
   /** Default options used when a pane opens a drawing. */
   openDocumentDefaults?: AcApOpenDatabaseOptions
   /** Compare display colors (left=old/deleted red, right=new/added green). */
@@ -360,6 +368,15 @@ export class AcApDiffViewer {
   private rightDragDepth = 0
   /** Auto-hide timers for per-pane error banners. */
   private readonly bannerTimers = new Map<AcApDiffViewerSide, number>()
+  /**
+   * File names of panes with an open request in flight, in start order.
+   *
+   * `AcApDocManager.openDocument` resolves when the database is read, while
+   * the canvas may keep rendering for a while. During that window a later
+   * `syncChrome` from the other pane must not restore this pane's empty state
+   * or move focus away from it.
+   */
+  private readonly openingPanes = new Map<AcApDiffViewerSide, string>()
   /** Current UI chrome theme. */
   private uiTheme: AcEdUiTheme
   /** Current view mode. */
@@ -515,6 +532,7 @@ export class AcApDiffViewer {
       baseUrl: options.baseUrl,
       builtinOpenFileDialog: false,
       simpleUi: false,
+      useMainThreadDraw: options.useMainThreadDraw !== false,
       openDocumentDefaults: openDefaults,
       webworkerFileUrls: options.webworkerFileUrls
     })
@@ -585,15 +603,20 @@ export class AcApDiffViewer {
       await mgr.closeDocument(existing)
     }
 
-    this.uiFor(side).empty.classList.add('is-hidden')
     this.clearPaneError(side)
+    this.beginPaneOpen(side, fileName)
 
-    const success = await mgr.openDocument(
-      fileName,
-      content,
-      options ?? this.options.openDocumentDefaults ?? DEFAULT_OPEN,
-      this.viewFor(side)
-    )
+    let success: boolean
+    try {
+      success = await mgr.openDocument(
+        fileName,
+        content,
+        options ?? this.options.openDocumentDefaults ?? DEFAULT_OPEN,
+        this.viewFor(side)
+      )
+    } finally {
+      this.openingPanes.delete(side)
+    }
     if (!success) {
       this.options.events?.failed?.(side, fileName)
       this.syncChrome()
@@ -1210,6 +1233,22 @@ export class AcApDiffViewer {
   /** Opens the hidden file picker for `side`. */
   private pickFile(side: AcApDiffViewerSide) {
     this.uiFor(side).fileInput.click()
+  }
+
+  /**
+   * Marks `side` as busy and shows the incoming file name in its header.
+   *
+   * While the marker is present, {@link syncChrome} keeps the pane's empty
+   * state hidden and {@link syncFocusRings} keeps focus on this pane, so the
+   * other pane finishing its open cannot make this one look unopened.
+   */
+  private beginPaneOpen(side: AcApDiffViewerSide, fileName: string) {
+    this.openingPanes.set(side, fileName)
+    const ui = this.uiFor(side)
+    ui.pane.classList.remove('is-empty')
+    ui.empty.classList.add('is-hidden')
+    ui.title.textContent = fileName
+    ui.title.classList.remove('is-empty')
   }
 
   /**
@@ -2361,8 +2400,8 @@ export class AcApDiffViewer {
     const right = this.rightDocument
     this.leftDoc = left
     this.rightDoc = right
-    this.syncPaneChrome(this.leftUi, left)
-    this.syncPaneChrome(this.rightUi, right)
+    this.syncPaneChrome('left', this.leftUi, left)
+    this.syncPaneChrome('right', this.rightUi, right)
     this.syncFocusRings()
     this.syncToolbarButtons()
     window.dispatchEvent(new Event('resize'))
@@ -2379,6 +2418,13 @@ export class AcApDiffViewer {
 
   /** Updates pane focus rings from the active document. */
   private syncFocusRings() {
+    // A pane whose open is still in flight stays focused: a `syncChrome` from
+    // the other pane finishing its own open must not yank focus back.
+    const opening = [...this.openingPanes.keys()].pop()
+    if (opening) {
+      this.applyFocusClass(opening)
+      return
+    }
     const right = this.rightDocument
     let active: AcApDocument | undefined
     try {
@@ -2393,13 +2439,21 @@ export class AcApDiffViewer {
   /**
    * Updates one pane's header and empty-state copy.
    *
+   * @param side - Pane being updated.
    * @param ui - Pane DOM.
    * @param doc - Live document, if any.
    */
-  private syncPaneChrome(ui: AcApDiffPaneUi, doc: AcApDocument | undefined) {
-    ui.pane.classList.toggle('is-empty', !doc)
-    ui.empty.classList.toggle('is-hidden', Boolean(doc))
-    ui.title.textContent = this.paneTitle(doc)
+  private syncPaneChrome(
+    side: AcApDiffViewerSide,
+    ui: AcApDiffPaneUi,
+    doc: AcApDocument | undefined
+  ) {
+    const openingName = doc ? undefined : this.openingPanes.get(side)
+    ui.pane.classList.toggle('is-empty', !doc && openingName == null)
+    ui.empty.classList.toggle('is-hidden', Boolean(doc) || openingName != null)
+    let title = this.paneTitle(doc)
+    if (openingName != null) title = openingName
+    ui.title.textContent = title
     ui.title.classList.toggle('is-empty', !doc)
     ui.openButton.setAttribute('aria-label', acapDiffViewerT('openFile'))
     ui.openButton.title = acapDiffViewerT('openFile')

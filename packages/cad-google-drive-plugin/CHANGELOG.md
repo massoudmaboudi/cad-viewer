@@ -1,5 +1,30 @@
 # @mlightcad/cad-google-drive-plugin
 
+## 1.8.4
+
+### Patch Changes
+
+- feat: adds live viewer open lifecycle events with operationId correlation (documentRead, initialSceneReady, openFailed, openCancelled), queues overlapping opens, and fails fast on zero-sized canvases. Keeps MTEXT background masks readable under selection highlight, bumps data-model/libredwg/mtext stacks, and redesigns the editor demo landing with an options shell
+- Updated dependencies [244afdb]
+- Updated dependencies [a75e953]
+- Updated dependencies
+  - @mlightcad/cad-simple-viewer@1.8.4
+
+## 1.8.3
+
+### Patch Changes
+
+- feat: adds an Options dialog for display, selection, and mouse bindings, plus HTML host bridge lifecycle signals and opt-in 3D navigation in exports. Open-file progress can hide branding, locale picker choices are host-configurable, and Layout PDF plot/margins are fixed. Speeds up HTML export asyncDraw and PDF group removals, restores frustum culling in the offline HTML viewer, and hardens mesh-glyph picking and runtime plugin import packaging
+- Updated dependencies [4e2c380]
+- Updated dependencies [24f7d02]
+- Updated dependencies [efa3d42]
+- Updated dependencies [1385327]
+- Updated dependencies [9736c9a]
+- Updated dependencies
+- Updated dependencies [44bc8ca]
+- Updated dependencies [b8c640e]
+  - @mlightcad/cad-simple-viewer@1.8.3
+
 ## 1.8.2
 
 ### Patch Changes

@@ -63,6 +63,24 @@ describe('computeIntelligentExtents', () => {
     )
   })
 
+  it('keeps two neighboring sheet-sized XCLIP windows in one fit', () => {
+    // Mirrors 1F平面图_t3: left + right frame clip AABBs after XCLIP tighten.
+    // Expanding their child leaves used to majority-peel onto only the left.
+    const left = { minX: 38071412, minY: 5171504, maxX: 38665912, maxY: 5592004 }
+    const right = {
+      minX: 38765912,
+      minY: 5171504,
+      maxX: 39360412,
+      maxY: 5592004
+    }
+    const smart = computeIntelligentExtents([left, right])
+    expect(smart).toBeDefined()
+    if (!smart) return
+    expect(smart.min.x).toBeCloseTo(left.minX)
+    expect(smart.max.x).toBeCloseTo(right.maxX)
+    expect(smart.max.x - smart.min.x).toBeGreaterThan(1e6)
+  })
+
   it('async path matches sync extents for the same input', async () => {
     const site = Array.from({ length: 40 }, (_, i) => ({
       minX: 1000 + (i % 10) * 50,
