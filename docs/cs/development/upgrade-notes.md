@@ -8,6 +8,12 @@ Tato stránka zaznamenává změny veřejného API a modulů pro `@mlightcad/cad
 
 ## Nejnovější verze: Možnosti, PICKBOX a výchozí kvalita navigace
 
+::: info Ovládání HTML hostitele a živé zkratkové akce
+Hostitelský most HTML přidává příkazy `set-orbit`, `set-chrome` a `set-background`, volitelné `zoom.step` pro `in`/`out` a stavová pole `orbit`, `chrome`, `settings.backgroundColor` a `settings.backgroundOverride`. Stávající hostitelé fungují dál; nová pole napojte, když potřebujete orbit, nezávislé rozhraní nebo RGB pozadí. `toggle-background` stále prohazuje přirozenou barvu rozvržení a při RGB přepsání barvu na místě invertuje. Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#4-katalog-příkazů).
+
+Živá vložení mohou přes `acapGetShortCutActionState`, `acapRunShortCutAction` a `acapSubscribeShortCutActionState` v `@mlightcad/cad-simple-viewer` řídit stejné akce zpět / znovu / smazat jako zkratkový panel bez zobrazení nativního pruhu. Mazání stále dává přednost vybraným překryvům značek/měření a ve stejném volání nezařadí mazání CAD entit.
+:::
+
 ::: info Signály životního cyklu hostitelského mostu HTML prohlížeče
 Vložení u důvěryhodného hostitele nyní dostávají přídavné události `lifecycle` `postMessage` (`AcExHtmlHostLifecycleState` v `@mlightcad/cad-html-core`) pro start, přístupové brány, připravenost příkazů, první vykreslenou scénu a selhání načtení. `hello` zopakuje aktuální životní cyklus. Připravenost scény nečeká na ostatní rozvržení, OSNAP ani asynchronní textury. Nechte iframe o velikosti pod překryvem. Stávající provoz `ready` / příkazů se nemění. Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#lifecycle-stages).
 :::

@@ -8,6 +8,12 @@ title: 'سجل تغييرات الترقية حسب الإصدار'
 
 ## أحدث إصدار: الخيارات وPICKBOX وجودة التنقل الافتراضية
 
+::: info عناصر تحكم مضيف عارض HTML وإجراءات الاختصار المباشرة
+يضيف جسر مضيف HTML أوامر إضافية `set-orbit` و`set-chrome` و`set-background`، و`zoom.step` اختياريًا لـ `in`/`out`، وحقول الحالة `orbit` و`chrome` و`settings.backgroundColor` و`settings.backgroundOverride`. المضيفون الحاليون يستمرون بالعمل؛ اربط الحقول الجديدة عند الحاجة إلى المدار أو الواجهة المستقلة أو خلفيات RGB. ما زال `toggle-background` يبدّل لون التخطيط الطبيعي، ومع تجاوز RGB يعكس ذلك اللون في مكانه. راجع [جسر مضيف عارض HTML](./html-viewer-host-bridge#4-كتالوج-الأوامر).
+
+يمكن للتضمينات المباشرة تشغيل إجراءات التراجع / الإعادة / المسح نفسها عبر `acapGetShortCutActionState` و`acapRunShortCutAction` و`acapSubscribeShortCutActionState` في `@mlightcad/cad-simple-viewer` دون إظهار الشريط الأصلي. ما زال المسح يفضّل طبقات التعليق/القياس المحددة ولا يضع مسح كيانات CAD في قائمة الانتظار في الاستدعاء نفسه.
+:::
+
 ::: info إشارات دورة حياة مضيف عارض HTML
 تتلقى التضمينات لدى مضيف موثوق الآن أحداث `lifecycle` `postMessage` إضافية (`AcExHtmlHostLifecycleState` في `@mlightcad/cad-html-core`) لبدء التشغيل وبوابات الوصول وجاهزية الأوامر وأول مشهد مرسوم وفشل التحميل. يعيد `hello` تشغيل دورة الحياة الحالية. جاهزية المشهد لا تنتظر التخطيطات الأخرى أو OSNAP أو القوام غير المتزامن. أبقِ iframe بأبعاد محددة تحت التراكب. حركة `ready` / الأوامر الحالية بلا تغيير. راجع [جسر مضيف عارض HTML](./html-viewer-host-bridge#lifecycle-stages).
 :::

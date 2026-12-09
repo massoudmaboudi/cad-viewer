@@ -67,8 +67,11 @@ export function acapGetShortCutActionState(): AcUiShortCutToolbarActionState {
 /**
  * Runs the same action as the live shortcut toolbar.
  *
- * Erase handles selected measurement/markup overlays before CAD entities.
- * Undo, redo and CAD erase are queued as normal commands.
+ * Erase prefers selected measurement/markup overlays. When any overlay is
+ * selected, only those overlays are removed and CAD entity erase is not
+ * queued in the same call — invoke erase again after overlays are cleared if
+ * entities remain selected. Undo, redo and CAD erase are queued as normal
+ * commands.
  *
  * @returns False when the action is currently unavailable; true when run or
  * queued. A queued command may still be rejected by the editor.

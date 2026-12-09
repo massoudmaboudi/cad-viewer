@@ -1937,8 +1937,13 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
   let readyStatus = ''
 
   const switchDrawingBackground = () => {
-    backgroundOverride = null
-    backgroundSwapped = !backgroundSwapped
+    // Keep an explicit RGB override and invert it so toggle stays reversible.
+    // Without an override, flip the natural layout color as before.
+    if (backgroundOverride !== null) {
+      backgroundOverride ^= 0xffffff
+    } else {
+      backgroundSwapped = !backgroundSwapped
+    }
     syncBackground()
     render()
   }
