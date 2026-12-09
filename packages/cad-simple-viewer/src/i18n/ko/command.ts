@@ -308,6 +308,19 @@ export default {
     xattach: {
       description: 'DWG 또는 DXF 도면을 현재 도면에 외부 참조로 부착합니다'
     },
+    clip: {
+      description: '선택한 이미지, 블록 또는 외부 참조를 지정한 경계로 자릅니다',
+      prompt: '객체 선택'
+    },
+    imageclip: {
+      description: '선택한 이미지의 표시를 지정한 경계로 자릅니다',
+      prompt: '객체 선택'
+    },
+    xclip: {
+      description:
+        '선택한 외부 참조 또는 블록 참조의 표시를 지정한 경계로 자릅니다',
+      prompt: '객체 선택'
+    },
     gripcolor: {
       description:
         '선택한 객체에 표시되는 선택되지 않은 그립의 색상을 설정합니다'
@@ -369,6 +382,15 @@ export default {
     hpislanddetection: {
       description:
         '새로 작성하는 해치 경계 내부의 아일랜드 처리 방법을 조정합니다'
+    },
+    hpislanddetectionmode: {
+      description: '새 해치 내의 아일랜드 감지 여부를 조정합니다'
+    },
+    hporigin: {
+      description: '기본 해치 패턴 원점을 설정합니다'
+    },
+    hporiginmode: {
+      description: '기본 해치 원점 결정 방법을 조정합니다'
     },
     hplayer: {
       description: '새로 작성하는 해치 및 채우기의 기본 도면층을 설정합니다'
@@ -514,6 +536,9 @@ export default {
     },
     modelbkcolor: {
       description: '모형 공간 도면 영역의 배경색을 설정합니다'
+    },
+    northdirection: {
+      description: 'WCS Y축과 그리드 북쪽 사이의 각도를 지정합니다'
     },
     leader: {
       description: '주석을 형상에 연결하는 지시선을 작성합니다'
@@ -682,6 +707,10 @@ export default {
     ribbonstate: {
       description: '리본 팔레트가 열려 있는지 닫혀 있는지 나타냅니다(읽기 전용)'
     },
+    rollovertips: {
+      description:
+        '커서를 객체 위에 놓을 때 롤오버 툴팁 표시 여부를 조정합니다'
+    },
     markuptext: {
       description: '문자 마크업 레이블을 배치합니다'
     },
@@ -736,6 +765,12 @@ export default {
     },
     select: {
       description: '객체를 선택합니다'
+    },
+    selectioneffect: {
+      description: '객체를 선택할 때 사용하는 시각 효과를 조정합니다'
+    },
+    selectioneffectcolor: {
+      description: '발광 선택 강조 색상을 설정합니다'
     },
     shortcutmenu: {
       description: '도면 영역에서 바로 가기 메뉴의 사용 가능 여부를 조정합니다'

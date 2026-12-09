@@ -16,13 +16,17 @@ export * from './AcApProgress.js'
 export * from './openFileProgress.js'
 export * from './AcApMouseBindings.js'
 export * from './AcApSettingManager.js'
+export * from './AcApRolloverTips.js'
 export * from './AcApLayerSessionState.js'
 export * from './dataSource/index.js'
 export type {
   AcApOpenDatabaseOptions,
   AcApOpenSysVars
 } from './AcApOpenDatabaseOptions.js'
-export { AcApOpenViewMode } from './AcApOpenDatabaseOptions.js'
+export {
+  AcApOpenViewMode,
+  type AcApTextLoadingMode
+} from './AcApOpenDatabaseOptions.js'
 export type {
   AcApOpenDocumentDefaultsResolver,
   AcApOpenFileDialogOptions

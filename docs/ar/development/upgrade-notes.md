@@ -6,7 +6,31 @@ title: 'سجل تغييرات الترقية حسب الإصدار'
 
 تسجّل هذه الصفحة تغييرات ترقية واجهات API البرمجية والوحدات في `@mlightcad/cad-simple-viewer` و`@mlightcad/cad-editor` والحزم المرتبطة بها، مرتّبة حسب الإصدار. لمعرفة كيفية ترقية مجموعة الحزم كاملة إلى إصدار مستهدف، راجع [دليل الترقية المتزامنة](./upgrade-guide).
 
-## أحدث إصدار: الخيارات وPICKBOX وجودة التنقل الافتراضية
+## 1.8.4: دورة حياة فتح العارض المباشر
+
+::: info حدث قراءة المستند في العارض المباشر وربط العمليات
+يُطلق `AcApDocManager.events.documentRead` بعد نجاح القراءة أو القراءة الجزئية القابلة للاسترداد، وقبل إعداد التخطيط اللاحق للقراءة. تميّز العلامة `recoveredPartialContent` المحتوى المسترد عن القراءة الناجحة بالكامل. تتضمن حمولات `documentToBeOpened` و`documentRead` وحدث `documentActivated` المقابل قيمة `operationId`، بينما يحمل `open-file-progress` المعرّف الحالي لوحدة التحكم في التقدم. تتم تصفية التقدم حسب قاعدة البيانات، لا حسب رمز العملية؛ لذلك لا يمكن ربط عمليات الفتح المتزامنة التي تعيد استخدام قاعدة البيانات نفسها ربطًا لا لبس فيه. `documentRead` نفسه ليس إشارة لجاهزية المشهد أو فشل الفتح؛ استخدم `initialSceneReady` / `openFailed` / `openCancelled` لذلك. تلتقط مسارات الفتح `operationId` عند `documentToBeOpened` وتعيد استخدام القيمة نفسها في `documentRead` / `documentActivated` المقابلين، لذا لا يمكن لـ `reset()` متداخل لاحق أن يعيد وسم عملية فتح أسبق. لا تستنتج النجاح أو الجاهزية من ظهور مؤشر التقدم.
+:::
+
+::: info دورة حياة المشهد الأولي في العارض المباشر
+يمكن للمضيف الاستماع إلى `initialSceneReady` و`openFailed` و`openCancelled` في `AcApDocManager.events` وربطها بحدث `documentToBeOpened` عبر `operationId`. تأتي الجاهزية بعد إصلاح التخطيط الأولي وضبط الإطار وانتهاء التحويل والهندسة المؤجلة ونجاح رسم التخطيط. لا يضمن ذلك عرض المتصفح أو اكتمال التخطيطات الأخرى أو الأنسجة غير المتزامنة أو الدقة الكاملة. تشير `recoveredPartialContent` إلى استرداد محتوى بعد فشل القراءة، وتشير `partialGeometry` إلى أخطاء تحويل الكيانات أو الهندسة المؤجلة المكتشفة. لا تضمن القيمة `false` للأخيرة دعم كل الكيانات.
+
+تظل نتيجة Promise لطريقة الفتح نتيجة القراءة قبل جاهزية المشهد. توضع عمليات فتح العناوين والملفات والمستندات الجديدة المتداخلة في قائمة انتظار حتى يصبح المشهد السابق جاهزًا أو يفشل أو يُلغى. أبقِ العارض قابلًا للرسم وبأبعاد غير صفرية تحت طبقة تحميل المضيف: اللوحة التي تبقى بعرض/ارتفاع 0 تفشل بـ `openFailed` (`phase: 'timeout'`) بعد مهلة قصيرة حتى لا تُحجب عمليات الفتح اللاحقة في الطابور طوال مهلة الجاهزية الكاملة. تميّز `openFailed.phase` بين أخطاء القراءة والإعداد والرسم والمهلة، وتوضح `openCancelled.reason` الاستبدال أو الإغلاق أو الإتلاف أو تغيير العرض. تبقى الجلسة الجديدة مفتوحة عند استرداد محتوى، حتى إذا كانت نتيجة القراءة `false`.
+:::
+
+::: info يمكن تحميل النصوص في الخلفية بعد الفتح
+يضيف `AcApOpenDatabaseOptions` الخيار `textLoading: 'blocking' | 'background'` (النوع `AcApTextLoadingMode`). يحافظ `'blocking'` على السلوك السابق، وهو الافتراضي في `AcApDocManager` وواجهة سطر الأوامر ومسارات التصدير. مع `'background'` تختفي طبقة الفتح بمجرد دخول الخطوط إلى المشهد، ثم تظهر النصوص تدريجيًا؛ ويُبلغ حدث ناقل الأحداث الجديد `open-text-loading` بالقيمة `{ loading: true, operationId }` ثم `{ loading: false, operationId }` (نفس معرّف الفتح في `documentToBeOpened`). **أصبح `MlCadViewer` يستخدم افتراضيًا `textLoading: 'background'`** ويعرض "جارٍ تحميل النصوص" في شريط الحالة؛ مرّر `text-loading="blocking"` للإبقاء على الطبقة القديمة. يُتجاهل عند تفعيل `progressiveRendering`. ما زال `initialSceneReady` وطابور الفتح ينتظران النص المؤجّل — تصبح الطبقة / شريط الحالة فقط قابلة للتفاعل مبكرًا. كذلك لم تعد النصوص تنتظر مجموعة الخطوط المسبقة كاملة، بل الخطوط التي تستخدمها أنماط النص فعلًا فقط (إضافة إلى الخطوط الاحتياطية عندما تحتوي النصوص على أحرف لا تغطيها). يجب على الشيفرة التي تقرأ المشهد مباشرة بعد اختفاء الطبقة أن تنتظر `open-text-loading` `{ loading: false }` أو `AcTrView2d.waitUntilIdle()` بدلًا من ذلك.
+:::
+
+## 1.8.3: الخيارات وPICKBOX وجودة التنقل الافتراضية
+
+::: info تقدّم فتح الملف بلا علامة تجارية (اختياري)
+يتحكم `AcApDocManagerOptions.openFileProgressShowBrand` (الافتراضي **`true`**) في إظهار شعار mlightcad على طبقة تقدّم فتح الملف. عيّنه إلى `false` للاستضافات ذات العلامة البيضاء. مؤشر الانشغال العام لا يتأثر.
+:::
+
+::: info تقييد منتقي لغة الواجهة البسيطة
+يتيح `AcUiSimpleUiOptions.localeChoices` للمضيف تقييد قائمة اللغة المدمجة (مثل `simpleUi: { localeChoices: ['en', 'ja'] }`) دون إزالة كتالوجات الترجمة أو منع `AcApI18n.setCurrentLocale`. عند الحذف تبقى اللغات السبع كلها. القوائم غير الصالحة (فارغة أو مكررة أو برموز غير معروفة) ترمي أثناء تطبيع chrome / `start`.
+:::
 
 ::: info عناصر تحكم مضيف عارض HTML وإجراءات الاختصار المباشرة
 يضيف جسر مضيف HTML أوامر إضافية `set-orbit` و`set-chrome` و`set-background`، و`zoom.step` اختياريًا لـ `in`/`out`، وحقول الحالة `orbit` و`chrome` و`settings.backgroundColor` و`settings.backgroundOverride`. المضيفون الحاليون يستمرون بالعمل؛ اربط الحقول الجديدة عند الحاجة إلى المدار أو الواجهة المستقلة أو خلفيات RGB. ما زال `toggle-background` يبدّل لون التخطيط الطبيعي، ومع تجاوز RGB يعكس ذلك اللون في مكانه. راجع [جسر مضيف عارض HTML](./html-viewer-host-bridge#4-كتالوج-الأوامر).
@@ -52,6 +76,7 @@ title: 'سجل تغييرات الترقية حسب الإصدار'
 ::: info تعيينات ماوس قابلة للتخصيص
 يضيف الإصدار أيضًا `AcApSettings.mouseBindings`. تحافظ الإيماءات المضمنة على عناصر التحكم السابقة. يجب على الشيفرة التي تنشئ كائن `AcApSettings` كاملًا إضافة `mouseBindings`، مثل `mouseBindings: acapDefaultMouseBindings()`؛ ولا يحتاج مستخدمو `Partial<AcApSettings>` إلى تعديل. يمكن للمضيف التحقق من القيم الافتراضية الجزئية باستخدام `acapResolveMouseBindings` قبل تمريرها إلى `configure`. تتقدم تفضيلات الفأرة المحفوظة على قيم المضيف، وعند استعادة القيم المضمنة وحفظها في مربع الحوار تصبح تفضيل المستخدم.
 :::
+
 
 ## 1.8.2: تفضيلات التنقل وUCS
 
@@ -262,7 +287,7 @@ import { acuiCreateFileOpenSession } from '@mlightcad/cad-simple-viewer/file-ope
 ```
 
 ::: tip اسم المستودع لم يتغيّر
-مستودع GitHub ما زال [`mlightcad/cad-viewer`](https://github.com/mlightcad/cad-viewer)، كما تحتفظ مواقع التوثيق والعروض الحية بمساراتها الحالية. التغيير يخص **اسم حزمة npm** فقط، لذا تبقى جميع روابط المستودع والمشكلات في هذا الدليل صالحة.
+مستودع GitHub أصبح الآن [`mlightcad/mlightcad`](https://github.com/mlightcad/mlightcad) (كان سابقًا `mlightcad/cad-viewer`). مسار عرض CAD Editor الحي هو `/mlightcad/cad-editor/` (العنوان القديم `/mlightcad/cad-viewer/` يعيد التوجيه). في 1.8.0 تغيّر **اسم حزمة npm** فقط؛ روابط المستودع والمشكلات في هذا الدليل تستخدم عنوان المستودع الحالي.
 :::
 :::
 
@@ -305,7 +330,7 @@ import { acuiCreateFileOpenSession } from '@mlightcad/cad-simple-viewer/file-ope
 :::
 
 ::: info SVG File → Open
-بدءًا من **1.8.0** يمكن فتح `.svg` كرسم عبر File → Open / `openDocument` / `openUrl`. التحويل في الحزمة الجديدة [`@mlightcad/cad-svg-converter`](https://github.com/mlightcad/cad-viewer/tree/main/packages/cad-svg-converter). يسجّله `initializeCadViewer` في `cad-editor` تلقائيًا؛ ومع `cad-simple-viewer` فقط استدعِ `registerSvgConverter()` مرة عند البدء. التصدير يبقى `csvg` في `cad-svg-plugin`.
+بدءًا من **1.8.0** يمكن فتح `.svg` كرسم عبر File → Open / `openDocument` / `openUrl`. التحويل في الحزمة الجديدة [`@mlightcad/cad-svg-converter`](https://github.com/mlightcad/mlightcad/tree/main/packages/cad-svg-converter). يسجّله `initializeCadViewer` في `cad-editor` تلقائيًا؛ ومع `cad-simple-viewer` فقط استدعِ `registerSvgConverter()` مرة عند البدء. التصدير يبقى `csvg` في `cad-svg-plugin`.
 :::
 
 ::: info تصدير HTML/PDF يتخطى المخططات الفارغة افتراضيًا
