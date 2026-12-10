@@ -739,6 +739,49 @@ test('host manages mouse bindings, gestures, dialog changes and persistence', as
   expect(state.settings.mouseBindings).toEqual(bindings)
 })
 
+test('host partial mouse-binding updates preserve unspecified assignments', async ({
+  page
+}) => {
+  await openHost(page)
+  success(
+    await command(page, {
+      type: 'set-mouse-bindings',
+      bindings: {
+        '2d': { select: 'right', pan: 'left', confirm: 'middle' }
+      }
+    })
+  )
+  const updated = success(
+    await command(page, {
+      type: 'set-mouse-bindings',
+      bindings: { '2d': { confirm: 'left' } }
+    })
+  )
+  expect(updated.settings.mouseBindings['2d']).toEqual({
+    select: 'right',
+    pan: 'left',
+    confirm: 'left'
+  })
+  expect(updated.settings.mouseBindings['3d']).toEqual({
+    select: 'left',
+    pan: 'middle',
+    confirm: 'right',
+    orbit: 'right'
+  })
+  expect(
+    await command(page, {
+      type: 'set-mouse-bindings',
+      bindings: { '2d': { select: 'left' } }
+    })
+  ).toMatchObject({
+    ok: false,
+    error: { code: 'invalid-command' }
+  })
+  expect(
+    success(await command(page, { type: 'get-state' })).settings.mouseBindings
+  ).toEqual(updated.settings.mouseBindings)
+})
+
 test('host reports storage failure without applying mouse bindings', async ({
   page
 }) => {
@@ -773,21 +816,21 @@ test('host reports storage failure without applying mouse bindings', async ({
 test('host-applied 3D bindings control orbit and pan', async ({ page }) => {
   await openHost(page, 'orbit.html', true)
   const viewer = page.frameLocator('#viewer')
-  const current = success(await command(page, { type: 'get-state' })).settings
-    .mouseBindings
+  await viewer.locator('[data-toolbar-item-id="orbit-3d"]').click()
   await command(page, {
     type: 'set-mouse-bindings',
-    bindings: {
-      ...current,
-      '3d': {
-        select: 'left',
-        pan: 'right',
-        orbit: 'middle',
-        confirm: 'right'
-      }
-    }
+    bindings: { '3d': { pan: 'right', orbit: 'middle' } }
   })
-  await viewer.locator('[data-toolbar-item-id="orbit-3d"]').click()
+  expect(
+    success(await command(page, { type: 'get-state' })).settings.mouseBindings[
+      '3d'
+    ]
+  ).toEqual({
+    select: 'left',
+    pan: 'right',
+    confirm: 'right',
+    orbit: 'middle'
+  })
   const cube = viewer.locator('.ml-viewcube-compass__cube')
   const projection = () =>
     cube.evaluate(element =>
