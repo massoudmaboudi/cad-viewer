@@ -167,6 +167,41 @@ await AcApDocManager.instance.loadFonts(['My Custom Font'])
 await AcApDocManager.instance.loadDefaultFonts()
 ```
 
+## 헤드리스 HTML 내보내기(`fontsDir` / `fontsMode`) {#headless-html-exporter}
+
+Node 패키지 `@mlightcad/cad-html-exporter`는 CDN 대신 **로컬** 글꼴 라이브러리에서 글꼴을 불러올 수 있습니다. `fontsDir`을 다음 중 하나로 지정하십시오.
+
+- `.shx` / `.ttf` / `.otf` / `.woff` / `.woff2` 글꼴 파일이 있는 폴더
+- 위 폴더에 `fonts.json`도 있는 경우(카탈로그 별칭 적용)
+- [cad-data](https://github.com/mlightcad/cad-data) 체크아웃(글꼴은 `fonts/` 아래)
+
+기본적으로 불러올 수 없는 글꼴은 로그만 남기고 도면의 나머지 부분은 계속 내보냅니다. 완전 오프라인·전부 아니면 무효 내보내기에는 `fontsMode: 'strict-offline'`을 설정합니다.
+
+- `fontsDir`은 필수이며 `fontsUrl`은 무시되고 CDN 또는 GitHub raw 카탈로그 요청은 하지 않습니다
+- 없거나 읽을 수 없는 글꼴은 `AcExHtmlFontError`를 던지며 `missingFonts` / `unreadableFonts`로 나열합니다
+- 시작 시 프로세스 글꼴 캐시를 비워 이전 내보내기에서 불러온 글꼴이 누락을 가리지 않게 합니다
+
+```typescript
+import {
+  AcExHtmlFontError,
+  exportFileToHtml
+} from '@mlightcad/cad-html-exporter'
+
+try {
+  await exportFileToHtml('drawing.dwg', 'drawing.html', {
+    fontsDir: '/path/to/cad-data', // 또는 .../cad-data/fonts
+    fontsMode: 'strict-offline'
+  })
+} catch (error) {
+  if (error instanceof AcExHtmlFontError) {
+    console.error(error.code, error.missingFonts, error.unreadableFonts)
+  }
+  throw error
+}
+```
+
+패키지 CLI 예제에서는 `--fonts-dir <path> --fonts-strict-offline`을 사용합니다. 디렉터리 레이아웃은 `@mlightcad/cad-html-exporter` README를 참고하십시오.
+
 ## 템플릿 관리
 
 ### 템플릿 디렉터리

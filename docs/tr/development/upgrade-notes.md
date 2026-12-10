@@ -9,7 +9,11 @@ Bu sayfa `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor` ve ilgili paket
 ## Son sürüm (yayımlanmadı)
 
 ::: info HTML dışa aktarıcı için katı çevrimdışı yazı tipi modu
-`AcExHtmlExporterOptions.fontsMode` (varsayılan `'default'`) artık `'strict-offline'` değerini kabul eder. Bu mod `fontsDir` gerektirir, hiçbir uzak yazı tipi isteği yapmaz (GitHub raw katalog yedeği dahil) ve çizimin ihtiyaç duyduğu yazı tipleri eksikse ya da okunamıyorsa hatayı günlüğe yazıp devam etmek yerine `AcExHtmlFontError` fırlatır; ilgili yazı tiplerini `missingFonts` / `unreadableFonts` ile listeler. Mevcut davranışı korumak için seçeneği belirtmeyin. Dışa aktarıcı yazı tiplerini paketlemez; `fontsDir` değerini kendi yazı tipi kitaplığınıza yönlendirin.
+`AcExHtmlExporterOptions.fontsMode` (varsayılan `'default'`) artık `'strict-offline'` değerini kabul eder. Bu mod `fontsDir` gerektirir, hiçbir uzak yazı tipi isteği yapmaz (GitHub raw katalog yedeği dahil) ve çizimin ihtiyaç duyduğu yazı tipleri eksikse ya da okunamıyorsa hatayı günlüğe yazıp devam etmek yerine `AcExHtmlFontError` fırlatır; ilgili yazı tiplerini `missingFonts` / `unreadableFonts` ile listeler. Mevcut davranışı korumak için seçeneği belirtmeyin. Dışa aktarıcı yazı tiplerini paketlemez; `fontsDir` değerini kendi yazı tipi kitaplığınıza yönlendirin. Bkz. [Kendi Barındırılan Yazı Tipleri ve Şablonlar](./self-hosted-fonts-and-templates#headless-html-exporter).
+:::
+
+::: info HTML ana bilgisayar köprüsünde imleç koordinatları
+Güvenilen ana bilgisayarlar `{ type: 'set-cursor-reporting', enabled: true }` göndererek işaretçinin çizim koordinatlarını `{ x, y, z }` olarak taşıyan `cursor` iletileri alabilir; işaretçi tuvalin dışındaysa değer `null` olur. Özellik varsayılan olarak kapalıdır, animasyon karesi başına en fazla bir ileti gönderir ve dokunmatik işaretçileri yok sayar. `x` / `y` etkin yerleşimin uzayındadır (model uzayında WCS, kağıt uzayı yerleşiminde kağıt uzayı birimleri); `z` 2B'de `0`, derinlik seçilmeyen 3B yörüngede `null` değerindedir. Bkz. [HTML Görüntüleyici Ana Bilgisayar Köprüsü](./html-viewer-host-bridge#cursor-coordinates).
 :::
 
 ## 1.8.4: Canlı görüntüleyici açma yaşam döngüsü

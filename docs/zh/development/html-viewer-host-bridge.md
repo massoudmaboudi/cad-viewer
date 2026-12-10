@@ -182,6 +182,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | 查看器 → 宿主 | `ready` | 命令桥接已打开（或已应答 hello）；含 `state` |
 | 查看器 → 宿主 | `result` | 命令结束：`ok: true` 带 `outcome` + `state`，或 `ok: false` 带 `error` |
 | 查看器 → 宿主 | `state-changed` | 连接后用户或 UI 发生了变化；含 `state` |
+| 查看器 → 宿主 | `cursor` | 光标位置（绘图单位）或 `null`；仅在 `set-cursor-reporting` 启用后发送（见[光标坐标](#cursor-coordinates)） |
 | 查看器 → 宿主 | `error` | 与某次请求无关的协议 / 访问问题 |
 
 ### 生命周期阶段 {#lifecycle-stages}
@@ -269,6 +270,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'set-ortho', enabled }` | 正交模式 |
 | `{ type: 'polar-panel', open }` | 极轴角度面板 |
 | `{ type: 'set-polar', angle }` | 极轴增量列表中的 `number`，或 `null` 清除 |
+| `{ type: 'set-cursor-reporting', enabled }` | 订阅 / 取消订阅 `cursor` 消息（默认关闭） |
 
 测量与批注命令需要 `viewerMode: 'measure'`（默认）。纯查看导出以 `unsupported` 拒绝它们。
 
@@ -316,6 +318,35 @@ function renderHostUi(_state: AcExHtmlHostState) {
 ```
 
 关闭宿主加载遮罩前，优先等待 `lifecycle` 的 `initial-scene-ready`。在发出交互工具前，请等待 `readiness.geometry`（测量时还有 `readiness.osnap`）为 `true`。切换布局时，块加载期间 readiness 可能暂时清空。
+
+### 光标坐标 {#cursor-coordinates}
+
+`AcExHtmlHostState.camera` 描述的是视图而不是指针。若要在自己的外壳中显示 X / Y / Z 读数，请订阅光标更新：
+
+```ts
+sendCommand({ type: 'set-cursor-reporting', enabled: true })
+
+window.addEventListener('message', event => {
+  if (event.source !== iframe.contentWindow || event.origin !== viewerOrigin) return
+  if (event.data?.channel === CHANNEL && event.data.type === 'cursor') {
+    const cursor: AcExHtmlHostCursor = event.data.cursor // { x, y, z } | null
+  }
+})
+```
+
+| 方面 | 行为 |
+|------|------|
+| 默认 | 关闭。关闭时查看器不跟踪指针移动，也不发送任何消息 |
+| 消息 | `{ channel, version, type: 'cursor', cursor }`，其中 `cursor: { x: number; y: number; z: number \| null } \| null` |
+| `x`、`y` | **当前布局**的绘图单位：模型空间为 WCS 模型坐标，图纸布局为图纸空间坐标。通过图纸视口看到的模型图形**不会**被换算回模型坐标。可用状态中的 `activeLayoutId` / `layouts[].isModelSpace` 标注读数。导出的查看器没有实时 UCS，因此这些坐标从不是 UCS 坐标 |
+| 2D 中的 `z` | 始终为 `0`：2D 视图绘制在构造平面上，不会采样抬高的几何 |
+| 3D 轨道中的 `z` | `null`。查看器不会对场景做射线拾取来获得深度，因此光标下的深度未知。此时 `x` / `y` 为光标射线与 WCS `z = 0` 平面的交点；当视线方向与该平面平行时，整个 `cursor` 为 `null` |
+| `null` | 指针在画布外或被取消、刚刚关闭了报告，或无可用位置 |
+| 频率 | 每个动画帧最多一条消息，不重复发送未变化的值。视图变化（滚轮缩放、切换布局、轨道旋转）后，静止的指针会被重新报告 |
+| 指针类型 | 仅鼠标和手写笔。触摸指针没有悬停位置，会被忽略 |
+| 生命周期 | 新的数据流以隐含的 `null` 开始；指针离开画布时和关闭报告时各发送一次 `null`。最新光标**不会**在 `hello` 时重放，报告开关也不属于 `AcExHtmlHostState`；重新加载的查看器默认关闭。消息仅发送给已配置的父页面源，且仅在访问门已打开时发送 |
+
+无效负载（例如非布尔的 `enabled`）与其他命令一样以 `invalid-command` 拒绝。
 
 ---
 

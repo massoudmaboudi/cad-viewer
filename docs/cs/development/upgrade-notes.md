@@ -9,7 +9,11 @@ Tato stránka zaznamenává změny veřejného API a modulů pro `@mlightcad/cad
 ## Nejnovější (nevydáno)
 
 ::: info Přísný offline režim písem pro HTML exportér
-`AcExHtmlExporterOptions.fontsMode` (výchozí `'default'`) nově přijímá `'strict-offline'`. Tento režim vyžaduje `fontsDir`, nevytváří žádné vzdálené požadavky na písma (včetně záložního katalogu GitHub raw) a pokud písma potřebná pro výkres chybí nebo je nelze přečíst, vyhodí `AcExHtmlFontError` a uvede je v `missingFonts` / `unreadableFonts`, místo aby chybu jen zapsal do protokolu a exportoval bez nich. Pokud volbu vynecháte, zůstane současné chování zachováno. Exportér písma nebalí; nasměrujte `fontsDir` na vlastní knihovnu písem.
+`AcExHtmlExporterOptions.fontsMode` (výchozí `'default'`) nově přijímá `'strict-offline'`. Tento režim vyžaduje `fontsDir`, nevytváří žádné vzdálené požadavky na písma (včetně záložního katalogu GitHub raw) a pokud písma potřebná pro výkres chybí nebo je nelze přečíst, vyhodí `AcExHtmlFontError` a uvede je v `missingFonts` / `unreadableFonts`, místo aby chybu jen zapsal do protokolu a exportoval bez nich. Pokud volbu vynecháte, zůstane současné chování zachováno. Exportér písma nebalí; nasměrujte `fontsDir` na vlastní knihovnu písem. Viz [Vlastní hosting písem a šablon](./self-hosted-fonts-and-templates#headless-html-exporter).
+:::
+
+::: info Souřadnice kurzoru v mostu hostitele HTML
+Důvěryhodný hostitel může odeslat `{ type: 'set-cursor-reporting', enabled: true }` a dostávat zprávy `cursor` s kreslicími souřadnicemi ukazatele ve tvaru `{ x, y, z }`, případně `null`, pokud je ukazatel mimo plátno. Funkce je ve výchozím stavu vypnutá, odesílá nejvýše jednu zprávu na snímek animace a ignoruje dotykové ukazatele. Souřadnice `x` / `y` jsou v prostoru aktivního rozvržení (WCS v prostoru modelu, jednotky papírového prostoru v rozvržení papíru); `z` je ve 2D rovno `0` a v 3D orbitě `null`, protože se hloubka nezjišťuje. Viz [Most hostitele HTML prohlížeče](./html-viewer-host-bridge#cursor-coordinates).
 :::
 
 ## 1.8.4: Životní cyklus otevření živého prohlížeče

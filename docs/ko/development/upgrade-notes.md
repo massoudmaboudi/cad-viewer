@@ -9,7 +9,11 @@ title: '릴리스별 업그레이드 변경 기록'
 ## 최신(미출시)
 
 ::: info HTML 내보내기의 엄격한 오프라인 글꼴 모드
-`AcExHtmlExporterOptions.fontsMode`(기본값 `'default'`)가 이제 `'strict-offline'`을 받습니다. 이 모드는 `fontsDir`이 필요하고, 원격 글꼴 요청(GitHub raw 카탈로그 폴백 포함)을 전혀 하지 않으며, 도면에 필요한 글꼴이 없거나 읽을 수 없으면 로그만 남기고 계속하는 대신 `AcExHtmlFontError`를 발생시켜 `missingFonts` / `unreadableFonts`로 해당 글꼴을 나열합니다. 옵션을 생략하면 기존 동작이 유지됩니다. 내보내기 도구는 글꼴을 포함하지 않으므로 `fontsDir`을 직접 보유한 글꼴 라이브러리로 지정하세요.
+`AcExHtmlExporterOptions.fontsMode`(기본값 `'default'`)가 이제 `'strict-offline'`을 받습니다. 이 모드는 `fontsDir`이 필요하고, 원격 글꼴 요청(GitHub raw 카탈로그 폴백 포함)을 전혀 하지 않으며, 도면에 필요한 글꼴이 없거나 읽을 수 없으면 로그만 남기고 계속하는 대신 `AcExHtmlFontError`를 발생시켜 `missingFonts` / `unreadableFonts`로 해당 글꼴을 나열합니다. 옵션을 생략하면 기존 동작이 유지됩니다. 내보내기 도구는 글꼴을 포함하지 않으므로 `fontsDir`을 직접 보유한 글꼴 라이브러리로 지정하세요. [자체 호스팅 글꼴 및 템플릿](./self-hosted-fonts-and-templates#headless-html-exporter)을 참고하세요.
+:::
+
+::: info HTML 호스트 브리지의 커서 좌표
+신뢰된 호스트는 `{ type: 'set-cursor-reporting', enabled: true }`를 보내 포인터의 도면 좌표를 `{ x, y, z }`로 담은 `cursor` 메시지를 받을 수 있으며, 포인터가 캔버스 밖에 있으면 `null`입니다. 기본값은 꺼짐이고, 메시지는 애니메이션 프레임당 최대 하나로 제한되며 터치 포인터는 무시됩니다. `x` / `y`는 활성 레이아웃의 공간(모형 공간은 WCS, 배치 공간 레이아웃은 배치 공간 단위)이며, `z`는 2D에서 `0`, 깊이를 선택하지 않는 3D 궤도에서는 `null`입니다. [HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#cursor-coordinates)를 참조하세요.
 :::
 
 ## 1.8.4: 라이브 뷰어 열기 수명주기

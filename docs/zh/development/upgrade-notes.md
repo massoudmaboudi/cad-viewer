@@ -9,7 +9,11 @@ title: '版本升级变更记录'
 ## 最新（未发布）
 
 ::: info HTML 导出器的严格离线字体模式
-`AcExHtmlExporterOptions.fontsMode`（默认 `'default'`）现在支持 `'strict-offline'`。该模式要求提供 `fontsDir`，不会发起任何远程字体请求（包括 GitHub raw 目录回退），并且当图纸所需的字体缺失或无法读取时，会抛出 `AcExHtmlFontError`（通过 `missingFonts` / `unreadableFonts` 列出这些字体），而不是仅记录日志并在缺少这些字体的情况下继续导出。省略该选项即可保持现有行为。导出器不会捆绑字体，请将 `fontsDir` 指向您自己的字体库。
+`AcExHtmlExporterOptions.fontsMode`（默认 `'default'`）现在支持 `'strict-offline'`。该模式要求提供 `fontsDir`，不会发起任何远程字体请求（包括 GitHub raw 目录回退），并且当图纸所需的字体缺失或无法读取时，会抛出 `AcExHtmlFontError`（通过 `missingFonts` / `unreadableFonts` 列出这些字体），而不是仅记录日志并在缺少这些字体的情况下继续导出。省略该选项即可保持现有行为。导出器不会捆绑字体，请将 `fontsDir` 指向您自己的字体库。参见[自托管字体与模板](./self-hosted-fonts-and-templates#headless-html-exporter)。
+:::
+
+::: info HTML 宿主桥接的光标坐标
+受信任的宿主可以发送 `{ type: 'set-cursor-reporting', enabled: true }`，以接收携带指针绘图坐标 `{ x, y, z }` 的 `cursor` 消息；指针不在画布上时为 `null`。该功能默认关闭，每个动画帧最多发送一条消息，并忽略触摸指针。`x` / `y` 使用当前活动布局的空间（模型空间为 WCS，图纸空间布局为图纸空间单位）；`z` 在 2D 中为 `0`，在 3D 轨道视图中为 `null`（不拾取深度）。参见[HTML 查看器宿主桥接](./html-viewer-host-bridge#cursor-coordinates)。
 :::
 
 ## 1.8.4：Live Viewer 打开生命周期

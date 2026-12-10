@@ -9,7 +9,11 @@ title: 'リリース別アップグレード変更履歴'
 ## 最新（未リリース）
 
 ::: info HTML エクスポーターの厳格なオフラインフォントモード
-`AcExHtmlExporterOptions.fontsMode`（既定は `'default'`）が `'strict-offline'` を受け付けるようになりました。このモードでは `fontsDir` が必須で、リモートのフォント要求（GitHub raw カタログへのフォールバックを含む）は一切行われません。図面に必要なフォントが見つからない、または読み取れない場合は、ログに記録して続行する代わりに `AcExHtmlFontError` をスローし、`missingFonts` / `unreadableFonts` で該当フォントを一覧します。オプションを省略すれば従来の動作のままです。エクスポーターはフォントを同梱しないため、`fontsDir` には独自のフォントライブラリを指定してください。
+`AcExHtmlExporterOptions.fontsMode`（既定は `'default'`）が `'strict-offline'` を受け付けるようになりました。このモードでは `fontsDir` が必須で、リモートのフォント要求（GitHub raw カタログへのフォールバックを含む）は一切行われません。図面に必要なフォントが見つからない、または読み取れない場合は、ログに記録して続行する代わりに `AcExHtmlFontError` をスローし、`missingFonts` / `unreadableFonts` で該当フォントを一覧します。オプションを省略すれば従来の動作のままです。エクスポーターはフォントを同梱しないため、`fontsDir` には独自のフォントライブラリを指定してください。[自己ホストのフォントとテンプレート](./self-hosted-fonts-and-templates#headless-html-exporter)を参照してください。
+:::
+
+::: info HTML ホストブリッジのカーソル座標
+信頼済みホストは `{ type: 'set-cursor-reporting', enabled: true }` を送信すると、ポインターの作図座標を `{ x, y, z }` で含む `cursor` メッセージを受け取れます。ポインターがキャンバス外にあるときは `null` です。既定ではオフで、メッセージはアニメーションフレームごとに最大 1 件に抑えられ、タッチポインターは無視されます。`x` / `y` は現在のレイアウトの空間（モデル空間では WCS、ペーパー空間レイアウトではペーパー空間単位）で表され、`z` は 2D では `0`、深度を取得しない 3D オービットでは `null` です。[HTML ビューアのホストブリッジ](./html-viewer-host-bridge#cursor-coordinates)を参照してください。
 :::
 
 ## 1.8.4: ライブビューアのオープンライフサイクル

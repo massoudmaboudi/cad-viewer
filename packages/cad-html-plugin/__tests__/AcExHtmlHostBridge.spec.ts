@@ -3,6 +3,7 @@
 import {
   ACEX_HTML_HOST_BRIDGE_CHANNEL,
   ACEX_HTML_HOST_BRIDGE_VERSION,
+  type AcExHtmlHostCursor,
   type AcExHtmlHostState
 } from '@mlightcad/cad-html-core'
 
@@ -54,6 +55,7 @@ describe('HTML host bridge', () => {
   let connected: jest.Mock
   let accessible: boolean
   let dispose: () => void
+  let notifyCursor: (cursor: AcExHtmlHostCursor) => void
 
   beforeEach(() => {
     const frame = document.createElement('iframe')
@@ -74,6 +76,7 @@ describe('HTML host bridge', () => {
     })
 
     dispose = bridge.dispose
+    notifyCursor = bridge.notifyCursor
     post.mockClear()
   })
 
@@ -252,7 +255,9 @@ describe('HTML host bridge', () => {
     { type: 'set-chrome', target: 'shortcut-toolbar', visible: true },
     { type: 'set-background', color: '#808080' },
     { type: 'set-background', color: null },
-    { type: 'zoom', mode: 'in', step: 1.25 }
+    { type: 'zoom', mode: 'in', step: 1.25 },
+    { type: 'set-cursor-reporting', enabled: true },
+    { type: 'set-cursor-reporting', enabled: false }
   ])('accepts host control %#', async operation => {
     send(command(operation))
     await new Promise(resolve => setTimeout(resolve, 0))
@@ -268,7 +273,10 @@ describe('HTML host bridge', () => {
     { type: 'zoom', mode: 'in', step: 1 },
     { type: 'zoom', mode: 'out', step: Infinity },
     { type: 'zoom', mode: 'in', step: NaN },
-    { type: 'zoom', mode: 'saved', step: 1.25 }
+    { type: 'zoom', mode: 'saved', step: 1.25 },
+    { type: 'set-cursor-reporting' },
+    { type: 'set-cursor-reporting', enabled: 1 },
+    { type: 'set-cursor-reporting', enabled: 'true' }
   ])('rejects malformed host control %#', async operation => {
     send(command(operation))
     await new Promise(resolve => setTimeout(resolve, 0))
@@ -281,6 +289,57 @@ describe('HTML host bridge', () => {
       }),
       'https://trusted.example'
     )
+  })
+
+  describe('cursor updates', () => {
+    const cursorMessage = (cursor: AcExHtmlHostCursor) => ({
+      channel: ACEX_HTML_HOST_BRIDGE_CHANNEL,
+      version: ACEX_HTML_HOST_BRIDGE_VERSION,
+      type: 'cursor',
+      cursor
+    })
+
+    it('stays silent until the parent connects', () => {
+      notifyCursor({ x: 1, y: 2, z: 0 })
+      expect(post).not.toHaveBeenCalled()
+    })
+
+    it('posts cursor updates only to the trusted parent origin', async () => {
+      send(command({ type: 'set-cursor-reporting', enabled: true }))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      post.mockClear()
+      notifyCursor({ x: 1.5, y: -2, z: null })
+      notifyCursor(null)
+      expect(post.mock.calls).toEqual([
+        [cursorMessage({ x: 1.5, y: -2, z: null }), 'https://trusted.example'],
+        [cursorMessage(null), 'https://trusted.example']
+      ])
+    })
+
+    it('does not replay the cursor on hello', () => {
+      send({
+        channel: ACEX_HTML_HOST_BRIDGE_CHANNEL,
+        version: ACEX_HTML_HOST_BRIDGE_VERSION,
+        type: 'hello'
+      })
+      expect(post).toHaveBeenCalledTimes(1)
+      expect(post).toHaveBeenCalledWith(
+        expect.objectContaining({ type: 'ready' }),
+        'https://trusted.example'
+      )
+    })
+
+    it('stops when the access gate closes or the bridge is disposed', async () => {
+      send(command({ type: 'get-state' }))
+      await new Promise(resolve => setTimeout(resolve, 0))
+      post.mockClear()
+      accessible = false
+      notifyCursor({ x: 0, y: 0, z: 0 })
+      accessible = true
+      dispose()
+      notifyCursor({ x: 0, y: 0, z: 0 })
+      expect(post).not.toHaveBeenCalled()
+    })
   })
 })
 

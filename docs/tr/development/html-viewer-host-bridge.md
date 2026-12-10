@@ -183,6 +183,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | Görüntüleyici → ana | `ready` | Komut köprüsü ayakta (veya hello yanıtlandı); `state` içerir |
 | Görüntüleyici → ana | `result` | Komut bitti: `ok: true` ve `outcome` + `state`, veya `ok: false` ve `error` |
 | Görüntüleyici → ana | `state-changed` | Bağlandıktan sonra kullanıcı veya UI değiştirdi; `state` içerir |
+| Görüntüleyici → ana | `cursor` | Çizim birimlerinde imleç konumu veya `null`; yalnızca `set-cursor-reporting` ile etkinleştirildikten sonra gönderilir ([İmleç koordinatları](#cursor-coordinates) bölümüne bakın) |
 | Görüntüleyici → ana | `error` | İsteğe bağlı olmayan protokol / erişim sorunu |
 
 ### Yaşam döngüsü aşamaları {#lifecycle-stages}
@@ -270,6 +271,7 @@ Komutlar görüntüleyici tarafında sıralanır: düzen değişimi bitmeden son
 | `{ type: 'set-ortho', enabled }` | Ortho modu |
 | `{ type: 'polar-panel', open }` | Kutupsal açı paneli |
 | `{ type: 'set-polar', angle }` | Kutupsal artış listesinden `number`, veya temizlemek için `null` |
+| `{ type: 'set-cursor-reporting', enabled }` | `cursor` mesajlarına abone ol / aboneliği bırak (varsayılan olarak kapalı) |
 
 Ölçüm ve işaretleme komutları `viewerMode: 'measure'` (varsayılan) gerektirir. Yalnızca görüntüleme dışa aktarmaları bunları `unsupported` ile reddeder.
 
@@ -317,6 +319,35 @@ Komutlar görüntüleyici tarafında sıralanır: düzen değişimi bitmeden son
 ```
 
 Ana bilgisayar yükleme kaplamasını kapatmadan önce `lifecycle` `initial-scene-ready` beklemeyi tercih edin. Etkileşimli araçlar göndermeden önce `readiness.geometry` (ölçümde `readiness.osnap` de) `true` olana kadar bekleyin. Düzen değişimleri parça yüklenirken geçici olarak hazırlığı temizleyebilir.
+
+### İmleç koordinatları {#cursor-coordinates}
+
+`AcExHtmlHostState.camera` işaretçiyi değil görünümü tanımlar. Kendi kabuğunuzda X / Y / Z göstergesi sunmak için imleç güncellemelerine abone olun:
+
+```ts
+sendCommand({ type: 'set-cursor-reporting', enabled: true })
+
+window.addEventListener('message', event => {
+  if (event.source !== iframe.contentWindow || event.origin !== viewerOrigin) return
+  if (event.data?.channel === CHANNEL && event.data.type === 'cursor') {
+    const cursor: AcExHtmlHostCursor = event.data.cursor // { x, y, z } | null
+  }
+})
+```
+
+| Konu | Davranış |
+|------|----------|
+| Varsayılan | Kapalı. Kapalıyken görüntüleyici işaretçi hareketini izlemez ve hiçbir şey göndermez |
+| Mesaj | `{ channel, version, type: 'cursor', cursor }`; `cursor: { x: number; y: number; z: number \| null } \| null` |
+| `x`, `y` | **Etkin yerleşimin** çizim birimleri: model uzayında WCS model koordinatları, kâğıt yerleşiminde kâğıt uzayı koordinatları. Kâğıt görünüm penceresinden görünen model çizimi model koordinatlarına **geri dönüştürülmez**. Göstergeyi etiketlemek için durumdaki `activeLayoutId` / `layouts[].isModelSpace` değerlerini kullanın. Dışa aktarılan görüntüleyicide canlı UCS yoktur, bu nedenle bunlar hiçbir zaman UCS koordinatı değildir |
+| 2D'de `z` | Her zaman `0`: 2D görünüm yapı düzlemine çizilir ve yükseltilmiş geometri örneklenmez |
+| 3D yörüngede `z` | `null`. Görüntüleyici derinlik seçmek için sahnede ışın izleme yapmaz, bu yüzden imlecin altındaki derinlik bilinmez. Bu durumda `x` / `y`, imleç ışınının WCS `z = 0` düzlemini kestiği noktadır; bakış yönü bu düzleme paralelse `cursor` tamamen `null` olur |
+| `null` | İşaretçi tuvalin dışında veya iptal edildi, raporlama az önce kapatıldı ya da konum yok |
+| Hız | Animasyon karesi başına en fazla bir mesaj; değişmeyen değerler tekrarlanmaz. Görünüm değiştikten sonra (tekerlek yakınlaştırma, yerleşim değiştirme, yörünge) hareketsiz işaretçi yeniden raporlanır |
+| İşaretçiler | Yalnızca fare ve kalem. Dokunmatik işaretçilerin üzerine gelme konumu olmadığı için yok sayılır |
+| Yaşam döngüsü | Yeni akış örtük bir `null` ile başlar; işaretçi tuvalden çıktığında ve raporlama kapatıldığında birer kez `null` gönderilir. Son imleç `hello` sırasında **yeniden gönderilmez** ve raporlama `AcExHtmlHostState` içinde yer almaz; yeniden yüklenen görüntüleyici kapalı başlar. Mesajlar yalnızca yapılandırılmış üst köken'e ve yalnızca erişim kapısı açıkken gönderilir |
+
+Geçersiz yükler (örneğin boolean olmayan `enabled`) diğer komutlar gibi `invalid-command` ile reddedilir.
 
 ---
 

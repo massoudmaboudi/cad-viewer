@@ -170,7 +170,8 @@ By default a face that cannot be loaded is only logged. Set
   faces loaded by an earlier export cannot mask a missing file.
 
 The exporter does not ship fonts; point `fontsDir` at your own library. With
-the CLI example, pass `--fonts-dir <path> --fonts-strict-offline`.
+the CLI example, pass `--fonts-dir <path> --fonts-strict-offline`. Development
+guide: [Self-Hosted Fonts and Templates](../../docs/development/self-hosted-fonts-and-templates.md#headless-html-exporter).
 
 ### Headless geometry conversion
 

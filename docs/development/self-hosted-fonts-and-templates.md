@@ -167,6 +167,41 @@ await AcApDocManager.instance.loadFonts(['My Custom Font'])
 await AcApDocManager.instance.loadDefaultFonts()
 ```
 
+## Headless HTML exporter (`fontsDir` / `fontsMode`) {#headless-html-exporter}
+
+The Node package `@mlightcad/cad-html-exporter` can load fonts from a **local** library instead of the CDN. Point `fontsDir` at any of:
+
+- a folder of `.shx` / `.ttf` / `.otf` / `.woff` / `.woff2` faces
+- that folder when it also contains `fonts.json` (catalog aliases are honored)
+- a [cad-data](https://github.com/mlightcad/cad-data) checkout (faces under `fonts/`)
+
+By default a face that cannot be loaded is only logged and the rest of the drawing still exports. For fully offline, all-or-nothing exports set `fontsMode: 'strict-offline'`:
+
+- `fontsDir` is required; `fontsUrl` is ignored; no CDN or GitHub raw catalog request is made
+- missing or unreadable faces throw `AcExHtmlFontError` with `missingFonts` / `unreadableFonts`
+- the process font cache is cleared at the start so earlier exports cannot mask a missing file
+
+```typescript
+import {
+  AcExHtmlFontError,
+  exportFileToHtml
+} from '@mlightcad/cad-html-exporter'
+
+try {
+  await exportFileToHtml('drawing.dwg', 'drawing.html', {
+    fontsDir: '/path/to/cad-data', // or .../cad-data/fonts
+    fontsMode: 'strict-offline'
+  })
+} catch (error) {
+  if (error instanceof AcExHtmlFontError) {
+    console.error(error.code, error.missingFonts, error.unreadableFonts)
+  }
+  throw error
+}
+```
+
+With the package CLI example: `--fonts-dir <path> --fonts-strict-offline`. Details and directory layouts are in the `@mlightcad/cad-html-exporter` README.
+
 ## Template Management
 
 ### Templates Directory

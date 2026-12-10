@@ -91,6 +91,37 @@ export type AcExHtmlHostCommand =
   | { type: 'set-ortho'; enabled: boolean }
   | { type: 'polar-panel'; open: boolean }
   | { type: 'set-polar'; angle: number | null }
+  /**
+   * Opt in to, or out of, `cursor` messages. Reporting is off by default and
+   * the viewer does no pointer tracking while it is off.
+   */
+  | { type: 'set-cursor-reporting'; enabled: boolean }
+
+/**
+ * Cursor position in drawing units, or `null` when no position is available:
+ * the pointer is off the canvas, reporting just started, or the pointer is a
+ * touch pointer.
+ *
+ * `x` and `y` are in the coordinate space of the active layout, which is the
+ * space the canvas displays: WCS model coordinates in model space and paper
+ * space coordinates in a paper layout (the model drawing seen through a paper
+ * viewport is not mapped back to model coordinates). Use
+ * {@link AcExHtmlHostState.activeLayoutId} and
+ * {@link AcExHtmlHostState.layouts} to tell which one applies. The exported
+ * viewer has no live UCS, so the coordinates are always WCS or paper.
+ *
+ * `z` depends on the view:
+ * - 2D view: always `0`, the plane the 2D view is drawn on.
+ * - 3D orbit: the viewer does not pick scene depth under the cursor, so `z` is
+ *   `null`. `x` and `y` are then the cursor ray's intersection with the WCS
+ *   `z = 0` plane, and the whole cursor is `null` when the view direction is
+ *   parallel to that plane.
+ */
+export type AcExHtmlHostCursor = {
+  x: number
+  y: number
+  z: number | null
+} | null
 
 /** Current, serializable viewer state returned to the trusted parent. */
 export interface AcExHtmlHostState {
@@ -199,6 +230,18 @@ export type AcExHtmlHostResponse =
       version: typeof ACEX_HTML_HOST_BRIDGE_VERSION
       type: 'ready' | 'state-changed'
       state: AcExHtmlHostState
+    }
+  /**
+   * Sent only while cursor reporting is enabled. At most one per animation
+   * frame, never repeating the previous value; the stream starts from an
+   * implicit `null`, and `null` is sent again when the pointer leaves the
+   * canvas or reporting is disabled. Not replayed on `hello`.
+   */
+  | {
+      channel: typeof ACEX_HTML_HOST_BRIDGE_CHANNEL
+      version: typeof ACEX_HTML_HOST_BRIDGE_VERSION
+      type: 'cursor'
+      cursor: AcExHtmlHostCursor
     }
   | {
       channel: typeof ACEX_HTML_HOST_BRIDGE_CHANNEL

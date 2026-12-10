@@ -4,6 +4,7 @@ import {
   ACEX_HTML_LOCALES,
   ACEX_POLAR_ANGLE_INCREMENTS,
   type AcExHtmlHostCommand,
+  type AcExHtmlHostCursor,
   type AcExHtmlHostErrorCode,
   type AcExHtmlHostLifecycleState,
   type AcExHtmlHostResponse,
@@ -35,6 +36,8 @@ interface AcExHtmlHostBridgeOptions {
 /** Listener and state notifications for an authorized parent window. */
 export interface AcExHtmlHostBridgeController {
   notifyState: () => void
+  /** Sends a cursor update once the parent has connected. */
+  notifyCursor: (cursor: AcExHtmlHostCursor) => void
   dispose: () => void
 }
 
@@ -201,6 +204,7 @@ function isCommand(value: unknown): value is AcExHtmlHostCommand {
       return ACEX_HTML_LOCALES.some(locale => locale === value.locale)
     case 'set-simulated-mouse':
     case 'set-ortho':
+    case 'set-cursor-reporting':
       return typeof value.enabled === 'boolean'
     case 'set-polar':
       return (
@@ -342,6 +346,11 @@ export function setupAcExHtmlHostBridge(
     notifyState: () => {
       if (connected && options.isAccessible()) {
         post({ ...base, type: 'state-changed', state: options.getState() })
+      }
+    },
+    notifyCursor: cursor => {
+      if (connected && options.isAccessible()) {
+        post({ ...base, type: 'cursor', cursor })
       }
     },
     dispose: () => {

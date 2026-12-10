@@ -183,6 +183,7 @@ Always target `viewerOrigin` in `postMessage` (never `'*'`). Always verify `even
 | Viewer → host | `ready` | Command bridge is up (or hello answered); includes `state` |
 | Viewer → host | `result` | Command finished: `ok: true` with `outcome` + `state`, or `ok: false` with `error` |
 | Viewer → host | `state-changed` | User or UI changed something after connect; includes `state` |
+| Viewer → host | `cursor` | Cursor position in drawing units, or `null`; sent only after `set-cursor-reporting` enabled it (see [Cursor coordinates](#cursor-coordinates)) |
 | Viewer → host | `error` | Protocol / access problem not tied to a request |
 
 ### Lifecycle stages
@@ -270,6 +271,7 @@ Commands are serialized on the viewer side: a layout switch finishes before the 
 | `{ type: 'set-ortho', enabled }` | Ortho mode |
 | `{ type: 'polar-panel', open }` | Polar angle panel |
 | `{ type: 'set-polar', angle }` | `number` from the polar increment list, or `null` to clear |
+| `{ type: 'set-cursor-reporting', enabled }` | Opt in to / out of `cursor` messages (off by default) |
 
 Measure and markup commands require `viewerMode: 'measure'` (the default). View-only exports reject them with `unsupported`.
 
@@ -317,6 +319,35 @@ Measure and markup commands require `viewerMode: 'measure'` (the default). View-
 ```
 
 Prefer waiting for `lifecycle` `initial-scene-ready` before dismissing a host loading overlay. Wait until `readiness.geometry` (and `readiness.osnap` when measuring) is `true` before issuing interactive tools. Layout switches may temporarily clear readiness while chunks load.
+
+### Cursor coordinates {#cursor-coordinates}
+
+`AcExHtmlHostState.camera` describes the view, not the pointer. To show an X / Y / Z readout in your own shell, opt in to cursor updates:
+
+```ts
+sendCommand({ type: 'set-cursor-reporting', enabled: true })
+
+window.addEventListener('message', event => {
+  if (event.source !== iframe.contentWindow || event.origin !== viewerOrigin) return
+  if (event.data?.channel === CHANNEL && event.data.type === 'cursor') {
+    const cursor: AcExHtmlHostCursor = event.data.cursor // { x, y, z } | null
+  }
+})
+```
+
+| Aspect | Behavior |
+|--------|----------|
+| Default | Off. While off, the viewer tracks no pointer movement and sends nothing |
+| Message | `{ channel, version, type: 'cursor', cursor }` with `cursor: { x: number; y: number; z: number \| null } \| null` |
+| `x`, `y` | Drawing units of the **active layout**: WCS model coordinates in model space, paper-space coordinates in a paper layout. The model drawing seen through a paper viewport is **not** mapped back to model coordinates. Use `activeLayoutId` / `layouts[].isModelSpace` from the state to label the readout. Exported viewers have no live UCS, so these are never UCS coordinates |
+| `z` in 2D | Always `0`: the 2D view is drawn on the construction plane, and elevated geometry is not sampled |
+| `z` in 3D orbit | `null`. The viewer does not raycast the scene for a picked depth, so the depth under the cursor is unknown. `x` / `y` are then where the cursor ray crosses the WCS `z = 0` plane; the whole `cursor` is `null` when the view direction is parallel to that plane |
+| `null` | Pointer is off the canvas or was cancelled, reporting was just turned off, or no position is available |
+| Rate | At most one message per animation frame; unchanged values are not repeated. A stationary pointer is re-reported after the view changes (wheel zoom, layout switch, orbit) |
+| Pointers | Mouse and pen only. Touch pointers have no hover position and are ignored |
+| Lifecycle | A new stream starts from an implicit `null`; `null` is sent once when the pointer leaves the canvas and once when reporting is disabled. The latest cursor is **not** replayed on `hello`, and reporting is not part of `AcExHtmlHostState`; a reloaded viewer starts disabled. Messages are sent only to the configured parent origin and only while the access gate is open |
+
+Invalid payloads (for example a non-boolean `enabled`) are rejected with `invalid-command` like any other command.
 
 ---
 

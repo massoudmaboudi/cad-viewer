@@ -2,6 +2,7 @@ import type { AcExHtmlPackageManifest } from '@mlightcad/cad-html-core'
 import type {
   AcExHtmlExtents,
   AcExHtmlHostCommand,
+  AcExHtmlHostCursor,
   AcExHtmlHostLifecycleState,
   AcExHtmlHostState,
   AcExHtmlLayoutSnapshot,
@@ -99,6 +100,11 @@ import {
   setupAcExHtmlHostBridge,
   setupAcExHtmlHostLifecycleBridge
 } from './AcExHtmlHostBridge.js'
+import {
+  type AcExHtmlHostCursorController,
+  acexHtmlResolveHostCursor,
+  setupAcExHtmlHostCursor
+} from './AcExHtmlHostCursor.js'
 import {
   type AcExHtmlMainToolbarController,
   type AcExHtmlMainToolbarHandlers,
@@ -2057,6 +2063,7 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
   let measure: AcExMeasureController | null = null
   let markup: AcExMarkupController | null = null
   let hostBridge: ReturnType<typeof setupAcExHtmlHostBridge> | null = null
+  let hostCursor: AcExHtmlHostCursorController | null = null
   let hostStateTimer: number | null = null
   const scheduleHostStateNotification = () => {
     if (!hostBridge || hostStateTimer !== null) return
@@ -2512,6 +2519,8 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
   }
 
   const render = () => {
+    // A view change under a stationary pointer moves its drawing coordinates.
+    hostCursor?.refresh()
     // Keep near/far in sync every frame (OrbitControls / flyTo only move XY).
     fitCamerasDepth()
     viewCube?.sync()
@@ -3991,6 +4000,29 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
     return 'awaiting-user'
   }
 
+  const resolveHostCursor = (
+    clientX: number,
+    clientY: number
+  ): AcExHtmlHostCursor => {
+    const rect = renderer.domElement.getBoundingClientRect()
+    return acexHtmlResolveHostCursor({
+      rect,
+      clientX,
+      clientY,
+      orbitCamera: is3DOrbitEnabled ? orbitCamera : null,
+      // Reuse the rect already read above; screenToWcs would query again.
+      screenToWcs: (x, y) => {
+        if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 }
+        const wcs = new THREE.Vector3(
+          ((x - rect.left) / rect.width) * 2 - 1,
+          -(((y - rect.top) / rect.height) * 2 - 1),
+          0
+        ).unproject(camera)
+        return { x: wcs.x, y: wcs.y }
+      }
+    })
+  }
+
   const executeHostCommand = async (
     command: AcExHtmlHostCommand
   ): Promise<void | 'awaiting-user'> => {
@@ -4266,6 +4298,9 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
       case 'set-polar':
         requireReview().settings.setPolarAngle(command.angle)
         break
+      case 'set-cursor-reporting':
+        hostCursor?.setEnabled(command.enabled)
+        break
     }
     mainToolbarRef.current?.refresh()
   }
@@ -4289,6 +4324,11 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
           setToolbarVisible('main-toolbar', false)
           setToolbarVisible('shortcut-toolbar', false)
         }
+      })
+      hostCursor = setupAcExHtmlHostCursor({
+        target: renderer.domElement,
+        resolve: resolveHostCursor,
+        emit: cursor => hostBridge?.notifyCursor(cursor)
       })
       host.lifecycle.update({
         stage: 'command-ready',
@@ -4351,6 +4391,8 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
   window.addEventListener('pagehide', () => {
     viewCube?.dispose()
     viewCubeOverlay?.dispose()
+    hostCursor?.dispose()
+    hostCursor = null
     hostBridge?.dispose()
     hostBridge = null
     if (hostStateTimer !== null) window.clearTimeout(hostStateTimer)

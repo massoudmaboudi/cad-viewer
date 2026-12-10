@@ -9,7 +9,11 @@ This page records public API and module-level upgrade changes for `@mlightcad/ca
 ## Latest (unreleased)
 
 ::: info Strict offline fonts for the HTML exporter
-`AcExHtmlExporterOptions.fontsMode` (default `'default'`) now accepts `'strict-offline'`. It requires `fontsDir`, makes no remote font request (including the GitHub raw catalog fallback), and throws `AcExHtmlFontError` — listing the missing or unreadable fonts the drawing needs through `missingFonts` / `unreadableFonts` — instead of logging the failure and exporting without them. Omit the option to keep the current behaviour. The exporter does not bundle fonts; point `fontsDir` at your own library.
+`AcExHtmlExporterOptions.fontsMode` (default `'default'`) now accepts `'strict-offline'`. It requires `fontsDir`, makes no remote font request (including the GitHub raw catalog fallback), and throws `AcExHtmlFontError` — listing the missing or unreadable fonts the drawing needs through `missingFonts` / `unreadableFonts` — instead of logging the failure and exporting without them. Omit the option to keep the current behaviour. The exporter does not bundle fonts; point `fontsDir` at your own library. See [Self-Hosted Fonts and Templates](./self-hosted-fonts-and-templates#headless-html-exporter).
+:::
+
+::: info HTML host bridge cursor coordinates
+Trusted hosts can send `{ type: 'set-cursor-reporting', enabled: true }` to receive `cursor` messages carrying the pointer's drawing coordinates as `{ x, y, z }`, or `null` when the pointer is off the canvas. Reporting is off by default, throttled to one message per animation frame, and ignores touch pointers. `x` / `y` are in the active layout's space (WCS in model space, paper-space units in a paper layout); `z` is `0` in 2D and `null` in 3D orbit, where no depth is picked. See [HTML Viewer Host Bridge](./html-viewer-host-bridge#cursor-coordinates).
 :::
 
 ## 1.8.4: Live viewer open lifecycle

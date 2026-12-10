@@ -183,6 +183,7 @@ V `postMessage` vždy cílte `viewerOrigin` (nikdy `'*'`). Na odpovědi vždy ov
 | Prohlížeč → host | `ready` | Příkazový bridge běží (nebo odpověď na hello); obsahuje `state` |
 | Prohlížeč → host | `result` | Příkaz dokončen: `ok: true` s `outcome` + `state`, nebo `ok: false` s `error` |
 | Prohlížeč → host | `state-changed` | Uživatel nebo UI něco změnil po připojení; obsahuje `state` |
+| Prohlížeč → host | `cursor` | Poloha kurzoru v jednotkách výkresu, nebo `null`; odesílá se jen po zapnutí příkazem `set-cursor-reporting` (viz [Souřadnice kurzoru](#cursor-coordinates)) |
 | Prohlížeč → host | `error` | Problém protokolu / přístupu nesvázaný s požadavkem |
 
 ### Fáze životního cyklu {#lifecycle-stages}
@@ -270,6 +271,7 @@ Příkazy se serializují na straně prohlížeče: přepnutí rozvržení skon�
 | `{ type: 'set-ortho', enabled }` | Ortho režim |
 | `{ type: 'polar-panel', open }` | Panel polárního úhlu |
 | `{ type: 'set-polar', angle }` | `number` ze seznamu polárních přírůstků, nebo `null` pro vymazání |
+| `{ type: 'set-cursor-reporting', enabled }` | Přihlášení / odhlášení odběru zpráv `cursor` (ve výchozím stavu vypnuto) |
 
 Příkazy měření a markup vyžadují `viewerMode: 'measure'` (výchozí). Export pouze pro prohlížení je odmítne s `unsupported`.
 
@@ -317,6 +319,35 @@ Příkazy měření a markup vyžadují `viewerMode: 'measure'` (výchozí). Exp
 ```
 
 Před zavřením načítacího překryvu hostitele raději počkejte na `lifecycle` `initial-scene-ready`. Před interaktivními nástroji počkejte, až `readiness.geometry` (a při měření `readiness.osnap`) bude `true`. Přepnutí rozvržení může dočasně vymazat readiness při načítání chunků.
+
+### Souřadnice kurzoru {#cursor-coordinates}
+
+`AcExHtmlHostState.camera` popisuje pohled, nikoli ukazatel. Chcete-li ve vlastním shellu zobrazit údaj X / Y / Z, přihlaste se k odběru aktualizací kurzoru:
+
+```ts
+sendCommand({ type: 'set-cursor-reporting', enabled: true })
+
+window.addEventListener('message', event => {
+  if (event.source !== iframe.contentWindow || event.origin !== viewerOrigin) return
+  if (event.data?.channel === CHANNEL && event.data.type === 'cursor') {
+    const cursor: AcExHtmlHostCursor = event.data.cursor // { x, y, z } | null
+  }
+})
+```
+
+| Aspekt | Chování |
+|--------|---------|
+| Výchozí stav | Vypnuto. Dokud je vypnuto, prohlížeč nesleduje pohyb ukazatele a nic neodesílá |
+| Zpráva | `{ channel, version, type: 'cursor', cursor }`, kde `cursor: { x: number; y: number; z: number \| null } \| null` |
+| `x`, `y` | Jednotky výkresu **aktivního rozvržení**: souřadnice modelu WCS v prostoru modelu, souřadnice prostoru papíru v rozvržení papíru. Model viditelný přes výřez papíru se **nepřepočítává** zpět na souřadnice modelu. K označení údaje použijte `activeLayoutId` / `layouts[].isModelSpace` ze stavu. Exportovaný prohlížeč nemá živý UCS, proto to nikdy nejsou souřadnice UCS |
+| `z` ve 2D | Vždy `0`: 2D pohled se kreslí do konstrukční roviny a zvýšená geometrie se nevzorkuje |
+| `z` v 3D orbitu | `null`. Prohlížeč nevrhá paprsek do scény, aby zjistil hloubku, takže hloubka pod kurzorem není známa. `x` / `y` je pak průsečík paprsku kurzoru s rovinou WCS `z = 0`; je-li směr pohledu rovnoběžný s touto rovinou, je celý `cursor` `null` |
+| `null` | Ukazatel je mimo plátno nebo byl zrušen, hlášení bylo právě vypnuto, nebo poloha není k dispozici |
+| Frekvence | Nejvýše jedna zpráva na snímek animace; nezměněné hodnoty se neopakují. Nehybný ukazatel se po změně pohledu (kolečko, přepnutí rozvržení, orbit) ohlásí znovu |
+| Ukazatele | Pouze myš a pero. Dotykové ukazatele nemají polohu při najetí, a proto se ignorují |
+| Životní cyklus | Nový proud začíná implicitním `null`; `null` se odešle jednou při opuštění plátna a jednou při vypnutí hlášení. Poslední kurzor se při `hello` **neopakuje** a hlášení není součástí `AcExHtmlHostState`; znovu načtený prohlížeč začíná vypnutý. Zprávy se posílají jen nakonfigurovanému původu rodiče a jen při otevřené přístupové bráně |
+
+Neplatné datové části (například `enabled`, které není boolean) se odmítnou s `invalid-command` jako každý jiný příkaz.
 
 ---
 

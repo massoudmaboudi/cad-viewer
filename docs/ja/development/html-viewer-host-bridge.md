@@ -183,6 +183,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | ビューア → ホスト | `ready` | コマンド ブリッジが起動（または hello に応答）。`state` を含む |
 | ビューア → ホスト | `result` | コマンド完了: `ok: true` で `outcome` + `state`、または `ok: false` で `error` |
 | ビューア → ホスト | `state-changed` | 接続後にユーザーまたは UI が変更。`state` を含む |
+| ビューア → ホスト | `cursor` | 作図単位のカーソル位置、または `null`。`set-cursor-reporting` で有効にした場合のみ送信（[カーソル座標](#cursor-coordinates)を参照） |
 | ビューア → ホスト | `error` | リクエストに紐づかないプロトコル / アクセスの問題 |
 
 ### ライフサイクル段階 {#lifecycle-stages}
@@ -270,6 +271,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'set-ortho', enabled }` | 直交モード |
 | `{ type: 'polar-panel', open }` | 極座標角度パネル |
 | `{ type: 'set-polar', angle }` | 極座標増分リストの `number`、またはクリアするには `null` |
+| `{ type: 'set-cursor-reporting', enabled }` | `cursor` メッセージの購読を開始 / 停止（既定はオフ） |
 
 計測とマークアップ コマンドには `viewerMode: 'measure'`（デフォルト）が必要です。表示専用エクスポートでは `unsupported` で拒否されます。
 
@@ -317,6 +319,35 @@ function renderHostUi(_state: AcExHtmlHostState) {
 ```
 
 ホストの読み込みオーバーレイを閉じる前は、`lifecycle` の `initial-scene-ready` を待つことを推奨します。対話ツールを発行する前に、`readiness.geometry`（計測時は `readiness.osnap` も）が `true` になるまで待ってください。レイアウト切り替え中はチャンク読み込みのため一時的に readiness がクリアされることがあります。
+
+### カーソル座標 {#cursor-coordinates}
+
+`AcExHtmlHostState.camera` はビューを表すもので、ポインターではありません。ホスト独自のシェルに X / Y / Z の表示を出すには、カーソル更新を有効にします。
+
+```ts
+sendCommand({ type: 'set-cursor-reporting', enabled: true })
+
+window.addEventListener('message', event => {
+  if (event.source !== iframe.contentWindow || event.origin !== viewerOrigin) return
+  if (event.data?.channel === CHANNEL && event.data.type === 'cursor') {
+    const cursor: AcExHtmlHostCursor = event.data.cursor // { x, y, z } | null
+  }
+})
+```
+
+| 項目 | 動作 |
+|------|------|
+| 既定 | オフ。オフの間、ビューアーはポインターの移動を追跡せず、何も送信しません |
+| メッセージ | `{ channel, version, type: 'cursor', cursor }`。`cursor: { x: number; y: number; z: number \| null } \| null` |
+| `x`、`y` | **アクティブなレイアウト**の作図単位です。モデル空間では WCS のモデル座標、ペーパー レイアウトではペーパー空間座標です。ペーパー ビューポート越しに見えるモデル図形は、モデル座標に**変換されません**。状態の `activeLayoutId` / `layouts[].isModelSpace` で表示のラベルを切り替えてください。エクスポートされたビューアーにはライブの UCS がないため、UCS 座標になることはありません |
+| 2D での `z` | 常に `0`。2D ビューは作図平面に描画され、持ち上がったジオメトリはサンプリングしません |
+| 3D オービットでの `z` | `null`。ビューアーは選択深度を得るためのシーンのレイキャストを行わないため、カーソル下の深度は不明です。この場合 `x` / `y` はカーソル レイと WCS の `z = 0` 平面との交点で、視線方向がその平面と平行なときは `cursor` 全体が `null` になります |
+| `null` | ポインターがキャンバス外にある、またはキャンセルされた、報告がオフにされた直後、または位置を取得できない |
+| 頻度 | アニメーション フレームごとに最大 1 件。変化のない値は再送しません。ビューが変わった後（ホイール ズーム、レイアウト切り替え、オービット）は、静止したポインターも再報告されます |
+| ポインター | マウスとペンのみ。タッチ ポインターにはホバー位置がないため無視されます |
+| ライフサイクル | 新しいストリームは暗黙の `null` から始まります。ポインターがキャンバスを離れたとき、および報告を無効にしたときに `null` を 1 回ずつ送信します。最新のカーソルは `hello` で再送**されず**、報告の有無は `AcExHtmlHostState` に含まれません。再読み込みしたビューアーはオフで始まります。メッセージは設定済みの親オリジンにのみ、アクセス ゲートが開いている間だけ送られます |
+
+不正なペイロード（たとえば真偽値でない `enabled`）は、他のコマンドと同様に `invalid-command` で拒否されます。
 
 ---
 
