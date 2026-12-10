@@ -55,6 +55,25 @@ export default [
   },
   eslintConfigPrettier,
   {
+    // Three.js maps `examples/jsm/*` to exact files, so strict bundlers
+    // (Angular's esbuild builder, Node ESM) cannot resolve extensionless paths.
+    files: ['packages/**/src/**/*.{ts,vue}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              regex: '^three/(examples|addons)/.*(?<!\\.js)$',
+              message:
+                'Import Three.js examples with their exact file name, e.g. \'three/examples/jsm/libs/stats.module.js\'.'
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
     // cad-script-core runs without cad-simple-viewer: data-model + pdf-core only.
     // HTML export goes through CadSession.exportHtml (filled by cad-agent-core).
     files: ['packages/cad-script-core/src/**/*.ts'],
