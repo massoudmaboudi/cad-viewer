@@ -50,6 +50,9 @@ await exportFileToHtml('drawing.dwg', 'drawing.html', {
   fontsDir: 'D:/code/cad-data',
   // Or override the remote library (ignored when fontsDir is set).
   // fontsUrl: 'https://cdn.jsdelivr.net/gh/mlightcad/cad-data@main/fonts/'
+  // Fully offline, all-or-nothing: requires fontsDir and throws
+  // AcExHtmlFontError if a needed font is missing or unreadable.
+  // fontsMode: 'strict-offline'
   // Optional commercial DWG parser (must install @mlightcad/dwg-converter):
   // dwgParser: 'dwg',
   // dwgLicenseKey: process.env.DWG_LICENSE_KEY
@@ -146,6 +149,28 @@ per-entity download. A missing face is logged and that mesh text is omitted.
 The rest of the drawing still exports. A local library removes the CDN
 round-trip from this preload, which is the usual way to keep text-heavy
 exports off the network.
+
+#### Strict offline fonts
+
+By default a face that cannot be loaded is only logged. Set
+`fontsMode: 'strict-offline'` to make the export offline and all-or-nothing:
+
+- `fontsDir` is required. Without it the export fails before the drawing is
+  read; it never falls back to the remote library. `fontsUrl` is ignored and
+  no font request is made to the CDN or the GitHub raw catalog.
+- The export throws `AcExHtmlFontError` instead of continuing when a face is
+  missing from `fontsDir` or cannot be read. The message names `fontsDir` and
+  lists the fonts; `error.code`, `error.missingFonts` and
+  `error.unreadableFonts` expose them programmatically.
+- The checked faces are the exporter's default and symbol faces, every face
+  named by the drawing's text styles, and faces requested while drawing (for
+  example inline MText font changes). All three `fontsDir` layouts above are
+  supported, including `fonts.json` aliases.
+- The process-wide font cache is cleared at the start of a strict export, so
+  faces loaded by an earlier export cannot mask a missing file.
+
+The exporter does not ship fonts; point `fontsDir` at your own library. With
+the CLI example, pass `--fonts-dir <path> --fonts-strict-offline`.
 
 ### Headless geometry conversion
 

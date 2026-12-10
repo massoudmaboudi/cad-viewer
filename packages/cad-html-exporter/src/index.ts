@@ -37,12 +37,20 @@ export {
   resolveAcExHtmlPackageBuildOptions
 } from './exportOptions.js'
 export {
+  AcExHtmlFontError
+} from './AcExHtmlFontError.js'
+export type {
+  AcExHtmlFontErrorCode,
+  AcExHtmlFontErrorInit
+} from './AcExHtmlFontError.js'
+export {
   writePackageDirectory
 } from './writePackageDirectory.js'
 export type {
   AcExHtmlExportFormat,
   AcExHtmlExporterOptions,
-  AcExHtmlExportResult
+  AcExHtmlExportResult,
+  AcExHtmlFontsMode
 } from './exportOptions.js'
 
 installNodeRasterCodec()

@@ -11,6 +11,15 @@ import type { AcExDwgParser } from './registerDwg.js'
 /** Packaging mode for headless HTML export. */
 export type AcExHtmlExportFormat = 'single' | 'multi'
 
+/**
+ * How the exporter treats fonts.
+ * - `default` — use `fontsDir` when given, otherwise the remote font library.
+ *   A font that cannot be loaded is logged and its text is omitted.
+ * - `strict-offline` — fully offline and all-or-nothing. See
+ *   {@link AcExHtmlExporterOptions.fontsMode}.
+ */
+export type AcExHtmlFontsMode = 'default' | 'strict-offline'
+
 /** Minimum allowed geometry chunk size in mebibytes for multi-file export. */
 const ACEX_MIN_CHUNK_SIZE_MIB = 1
 
@@ -126,12 +135,33 @@ export interface AcExHtmlExporterOptions {
    * `fonts.json`, or a cad-data checkout (`…/cad-data`, faces in `fonts/`).
    * Catalog aliases (for example `宋体` → `simsun.woff`) are honored.
    * Takes precedence over {@link AcExHtmlExporterOptions.fontsUrl}.
+   * Required when {@link AcExHtmlExporterOptions.fontsMode} is `'strict-offline'`.
    */
   fontsDir?: string
   /**
+   * Font policy. Defaults to `'default'`: use {@link AcExHtmlExporterOptions.fontsDir}
+   * when set, otherwise the remote font library, and only log fonts that fail
+   * to load.
+   *
+   * `'strict-offline'` requires {@link AcExHtmlExporterOptions.fontsDir} and
+   * never makes a remote font request (no CDN, no `fontsUrl`, no GitHub raw
+   * catalog fallback). The export throws an `AcExHtmlFontError` instead of
+   * continuing when a font is missing from `fontsDir` or cannot be read. The
+   * fonts checked are the exporter's default and symbol faces plus every face
+   * the drawing asks for: its text styles (`font`, `bigFont`, `extendedFont`)
+   * and faces requested while drawing, such as inline MText font changes.
+   * {@link AcExHtmlExporterOptions.fontsUrl} is ignored in this mode.
+   *
+   * The process-wide font cache is cleared at the start of a strict export, so
+   * faces loaded by an earlier export in the same process do not mask a face
+   * that is absent from `fontsDir`.
+   */
+  fontsMode?: AcExHtmlFontsMode
+  /**
    * Override the remote font library base URL (`fonts.json` + face files).
    * Used when {@link AcExHtmlExporterOptions.fontsDir} is omitted. Defaults to
-   * the public cad-data fonts folder on jsDelivr.
+   * the public cad-data fonts folder on jsDelivr. Ignored when
+   * {@link AcExHtmlExporterOptions.fontsMode} is `'strict-offline'`.
    */
   fontsUrl?: string
   /**

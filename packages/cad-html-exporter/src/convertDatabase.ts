@@ -147,11 +147,12 @@ async function convertOpenDatabaseToSnapshot(
   const tFonts = performance.now()
   // TEXT/MTEXT (and glyph linetypes) require an initialized main-thread
   // AcTrMTextRenderer plus a Node-capable FontLoader before worldDraw/asyncDraw.
-  await setupExportTextRendering({
+  const fonts = await setupExportTextRendering({
     fontsDir: options.fontsDir,
-    fontsUrl: options.fontsUrl
+    fontsUrl: options.fontsUrl,
+    fontsMode: options.fontsMode
   })
-  await preloadDrawingFonts(database)
+  await preloadDrawingFonts(database, fonts)
   const fontsMs = performance.now() - tFonts
 
   const renderer = AcTrRenderer.createForExport({ width, height })
@@ -263,6 +264,9 @@ async function convertOpenDatabaseToSnapshot(
   const tAsyncDraw = performance.now()
   await settlePendingDraws(pendingDraws, ASYNC_DRAW_CONCURRENCY)
   const asyncDrawMs = performance.now() - tAsyncDraw
+  // Faces requested while drawing (inline MText font changes, …) are not in
+  // the preload list; strict offline mode must not export without them.
+  fonts.assertFontsAvailable()
 
   // setupExportTextRendering disables mesh-glyph InstancedMesh; if that ever
   // changes, flush pending placements into layer groups before snapshot.

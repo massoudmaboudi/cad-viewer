@@ -6,6 +6,12 @@ title: 'Sürüme Göre Yükseltme Değişiklikleri'
 
 Bu sayfa `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor` ve ilgili paketlerin genel API ve modül yükseltme değişikliklerini sürümlere göre kaydeder. Paket grubunun tamamını hedef sürüme yükseltme adımları için [Senkron Yükseltme Kılavuzu](./upgrade-guide) sayfasına bakın.
 
+## Son sürüm (yayımlanmadı)
+
+::: info HTML dışa aktarıcı için katı çevrimdışı yazı tipi modu
+`AcExHtmlExporterOptions.fontsMode` (varsayılan `'default'`) artık `'strict-offline'` değerini kabul eder. Bu mod `fontsDir` gerektirir, hiçbir uzak yazı tipi isteği yapmaz (GitHub raw katalog yedeği dahil) ve çizimin ihtiyaç duyduğu yazı tipleri eksikse ya da okunamıyorsa hatayı günlüğe yazıp devam etmek yerine `AcExHtmlFontError` fırlatır; ilgili yazı tiplerini `missingFonts` / `unreadableFonts` ile listeler. Mevcut davranışı korumak için seçeneği belirtmeyin. Dışa aktarıcı yazı tiplerini paketlemez; `fontsDir` değerini kendi yazı tipi kitaplığınıza yönlendirin.
+:::
+
 ## 1.8.4: Canlı görüntüleyici açma yaşam döngüsü
 
 ::: info Canlı görüntüleyici belge-okuma olayı ve açma ilişkilendirmesi

@@ -36,6 +36,7 @@ Options:
   --no-export-empty-layouts Skip empty paper-space layouts (default)
   --fonts-dir <path>        Local font library (folder, fonts.json, or cad-data root)
   --fonts-url <url>         Remote font library base URL (ignored when --fonts-dir is set)
+  --fonts-strict-offline    Require --fonts-dir; fail if a needed font is missing or unreadable
   --viewer-mode view|measure   Default: measure (view omits snap and measure)
   --background black|white|space  Drawing canvas. Default: black.
                        space = black in model space, white in paper space
@@ -79,6 +80,8 @@ function parseArgs(argv) {
       options.fontsDir = argv[++i]
     } else if (arg === '--fonts-url') {
       options.fontsUrl = argv[++i]
+    } else if (arg === '--fonts-strict-offline') {
+      options.fontsMode = 'strict-offline'
     } else if (arg === '--viewer-mode') {
       options.viewerMode = argv[++i]
     } else if (arg === '--background') {
@@ -164,6 +167,7 @@ const result = await exportFileToHtml(input, output, {
   background: options.background,
   fontsDir: options.fontsDir,
   fontsUrl: options.fontsUrl,
+  fontsMode: options.fontsMode,
   maxChunkBytes: options.maxChunkBytes,
   compressChunks: options.compressChunks,
   dwgParser: options.dwgParser,

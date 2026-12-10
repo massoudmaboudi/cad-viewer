@@ -6,6 +6,7 @@ import type {
   AcExHtmlExportResult
 } from './exportOptions.js'
 import { extractDrawingPreviewJpeg } from './extractPreviewJpeg.js'
+import { validateExportFontsOptions } from './nodeFontLoader.js'
 import { packSnapshot } from './packSnapshot.js'
 
 /**
@@ -20,6 +21,8 @@ export async function exportDatabaseToHtml(
   database: AcDbDatabase,
   options: AcExHtmlExporterOptions = {}
 ): Promise<AcExHtmlExportResult> {
+  // Match exportFileToHtml: fail font misconfiguration before conversion work.
+  await validateExportFontsOptions(options)
   const tConvert = performance.now()
   const snapshot = await convertDatabaseToSnapshot(database, options)
   const convertMs = performance.now() - tConvert

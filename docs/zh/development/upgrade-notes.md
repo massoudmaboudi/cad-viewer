@@ -6,6 +6,12 @@ title: '版本升级变更记录'
 
 本文按发布版本记录 `@mlightcad/cad-simple-viewer`、`@mlightcad/cad-editor` 及相关包的公开 API 与模块升级变更。如何把整组包一起升级到目标版本，见[同步升级指南](./upgrade-guide)。
 
+## 最新（未发布）
+
+::: info HTML 导出器的严格离线字体模式
+`AcExHtmlExporterOptions.fontsMode`（默认 `'default'`）现在支持 `'strict-offline'`。该模式要求提供 `fontsDir`，不会发起任何远程字体请求（包括 GitHub raw 目录回退），并且当图纸所需的字体缺失或无法读取时，会抛出 `AcExHtmlFontError`（通过 `missingFonts` / `unreadableFonts` 列出这些字体），而不是仅记录日志并在缺少这些字体的情况下继续导出。省略该选项即可保持现有行为。导出器不会捆绑字体，请将 `fontsDir` 指向您自己的字体库。
+:::
+
 ## 1.8.4：Live Viewer 打开生命周期
 
 ::: info Live Viewer 读取事件与开图关联

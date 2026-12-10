@@ -8,6 +8,7 @@ import type {
   AcExHtmlExporterOptions,
   AcExHtmlExportResult
 } from './exportOptions.js'
+import { validateExportFontsOptions } from './nodeFontLoader.js'
 import { ensureDwgParserRegistered } from './registerDwg.js'
 import { withWorkingDatabase } from './withWorkingDatabase.js'
 import { writePackageDirectory } from './writePackageDirectory.js'
@@ -29,6 +30,8 @@ export async function exportFileToHtml(
   outputPath: string,
   options: AcExHtmlExporterOptions = {}
 ): Promise<AcExHtmlExportResult> {
+  // Fail on font misconfiguration before reading or parsing the drawing.
+  await validateExportFontsOptions(options)
   const tRead = performance.now()
   const bytes = await readFile(inputPath)
   const ext = extname(inputPath).toLowerCase()
