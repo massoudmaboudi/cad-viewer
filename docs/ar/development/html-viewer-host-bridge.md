@@ -290,6 +290,8 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'set-ortho', enabled }`                          | وضع المتعامد                                                                                                                                               |
 | `{ type: 'polar-panel', open }`                           | لوحة زاوية القطبية                                                                                                                                         |
 | `{ type: 'set-polar', angle }`                            | `number` من قائمة زيادات القطبية، أو `null` للمسح                                                                                                          |
+| `{ type: 'mouse-settings' }` | يفتح مربع حوار أزرار الفأرة داخل iframe → `awaiting-user`. إعادة الفتح وهو مفتوح تُرجع `busy` |
+| `{ type: 'set-mouse-bindings', bindings, persist? }` | يستبدل تعيينات أزرار ثنائي/ثلاثي الأبعاد فورًا. لا يُحفظ للجلسات اللاحقة إلا عند `persist: true` (الافتراضي `false`). `zoom: null` أو حذف `zoom` يعني عدم وجود زر تكبير بالسحب. هذا العارض لا يملك إيماءة تكبير بالسحب، لذا تعيين زر للتكبير يُرجع `invalid-command`. يعيد `busy` بينما مربع إعدادات الفأرة مفتوح |
 | `{ type: 'set-cursor-reporting', enabled }`               | الاشتراك في رسائل `cursor` أو إلغاؤه (معطّل افتراضيًا)                                                                                                     |
 | `{ type: 'set-camera-reporting', enabled }`               | الاشتراك في رسائل `camera` أو إلغاؤه (معطّل افتراضيًا)                                                                                                     |
 
@@ -335,6 +337,10 @@ function renderHostUi(_state: AcExHtmlHostState) {
     polar: boolean
     polarAngle: number | null
     polarPanelOpen: boolean
+    mouseBindings: {
+      '2d': { select, pan, confirm }
+      '3d': { select, pan, confirm, orbit }
+    }
   }
 }
 ```

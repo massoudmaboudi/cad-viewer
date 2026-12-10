@@ -16,6 +16,19 @@ uyumlu eklemedir. `pan` ve `fit-bounds` 2B ile sınırlı kalır.
 [HTML görüntüleyici ana bilgisayar köprüsü](./html-viewer-host-bridge#camera-reporting) bölümüne bakın.
 :::
 
+::: info HTML ana bilgisayar fare düğmeleri
+HTML ana bilgisayar köprüsüne `mouse-settings` ve `set-mouse-bindings` eklenir;
+`AcExHtmlHostState.settings` içinde `mouseBindings` bulunur. Kısmi güncellemeler
+hemen uygulanır ve belirtilmeyen eylemler korunur. Ortaya çıkan tam eşleme sonraki
+oturumlara yalnızca `persist: true` iken kaydedilir (varsayılan `false`).
+`zoom: null` veya `zoom` alanını atlamak sürükleyerek yakınlaştırma düğmesi olmadığı
+anlamına gelir. Bu görüntüleyicide sürükleyerek yakınlaştırma hareketi yoktur;
+yakınlaştırmaya düğme atamak `invalid-command` ile reddedilir. `mouse-settings`
+`awaiting-user` döndürür; iletişim kutusu açıkken yeniden açmak veya
+`set-mouse-bindings` çağırmak `busy` döndürür. Ayrıntılar için
+[HTML görüntüleyici ana bilgisayar köprüsü](./html-viewer-host-bridge#4-komut-katalogu) bölümüne bakın.
+:::
+
 ## 1.8.7: HTML ana bilgisayar 2B kamera denetimleri
 
 ::: info HTML ana bilgisayar 2B kamera denetimleri

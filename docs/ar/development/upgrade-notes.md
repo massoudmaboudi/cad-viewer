@@ -15,6 +15,17 @@ title: 'سجل تغييرات الترقية حسب الإصدار'
 على 2D. راجع [جسر مضيف عارض HTML](./html-viewer-host-bridge#camera-reporting).
 :::
 
+::: info أزرار فأرة مضيف HTML
+يضيف جسر مضيف HTML الأمرين `mouse-settings` و`set-mouse-bindings`، وحقل
+`mouseBindings` في `AcExHtmlHostState.settings`. تُطبَّق التحديثات الجزئية فورًا
+وتحافظ على التعيينات غير المحددة. لا يُحفظ التكوين الكامل الناتج للجلسات اللاحقة
+إلا عندما تكون `persist` هي `true` (الافتراضي `false`). `zoom: null` أو حذف `zoom`
+يعني عدم وجود زر تكبير بالسحب. هذا العارض لا يملك إيماءة تكبير بالسحب، لذا يرفض
+تعيين زر للتكبير بـ `invalid-command`. يُرجع `mouse-settings` القيمة
+`awaiting-user`؛ إعادة فتحه أو استدعاء `set-mouse-bindings` أثناء فتح المربع
+يُرجع `busy`. راجع [جسر مضيف عارض HTML](./html-viewer-host-bridge#4-كتالوج-الأوامر).
+:::
+
 ## 1.8.7: أوامر كاميرا 2D لمضيف HTML
 
 ::: info أوامر كاميرا 2D لمضيف HTML

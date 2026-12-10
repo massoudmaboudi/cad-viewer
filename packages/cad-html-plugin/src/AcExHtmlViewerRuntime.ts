@@ -104,6 +104,7 @@ import { setupAcExHtmlExpiryMonitor } from './AcExHtmlExpiryUi.js'
 import {
   AcExHtmlHostBridgeError,
   type AcExHtmlHostLifecycleBridgeController,
+  acexHtmlResolveHostMouseBindings,
   setupAcExHtmlHostBridge,
   setupAcExHtmlHostLifecycleBridge
 } from './AcExHtmlHostBridge.js'
@@ -4193,10 +4194,16 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
             'Mouse settings are being edited'
           )
         }
-        if (command.persist) acexHtmlWriteMouseBindings(command.bindings)
-        mouseBindings = {
-          '2d': { ...command.bindings['2d'] },
-          '3d': { ...command.bindings['3d'] }
+        {
+          const bindings = acexHtmlResolveHostMouseBindings(command.bindings)
+          if (!bindings) {
+            throw new AcExHtmlHostBridgeError(
+              'invalid-command',
+              'The host mouse bindings are invalid'
+            )
+          }
+          if (command.persist) acexHtmlWriteMouseBindings(bindings)
+          mouseBindings = bindings
         }
         setLeftPanForTools()
         hostBridge?.notifyState()

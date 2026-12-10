@@ -15,6 +15,18 @@ title: '릴리스별 업그레이드 변경 기록'
 계속 2D 전용입니다. [HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#camera-reporting)를 참조하세요.
 :::
 
+::: info HTML 호스트 마우스 버튼
+HTML 호스트 브리지에 `mouse-settings`와 `set-mouse-bindings`가 추가되고
+`AcExHtmlHostState.settings`에 `mouseBindings`가 들어갑니다. 부분 업데이트는
+즉시 적용되며 생략한 동작은 현재 할당을 유지합니다. 변경된 전체 할당은
+`persist: true`일 때만 이후 세션에 저장됩니다(기본값 `false`). `zoom: null`
+또는 `zoom` 생략은 끌기 확대 버튼 없음입니다. 이 뷰어에는 끌기 확대 제스처가
+없으므로 확대 버튼을 지정하면 `invalid-command`로 거부합니다.
+`mouse-settings`는 `awaiting-user`를 반환하고, 대화상자가 열린 동안 다시 열거나
+`set-mouse-bindings`를 호출하면 `busy`입니다. 자세한 내용은
+[HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#4-명령-카탈로그)를 참조하세요.
+:::
+
 ## 1.8.7: HTML 호스트 2D 카메라 제어
 
 ::: info HTML 호스트 2D 카메라 제어

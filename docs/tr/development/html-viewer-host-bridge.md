@@ -290,6 +290,8 @@ Komutlar görüntüleyici tarafında sıralanır: düzen değişimi bitmeden son
 | `{ type: 'set-ortho', enabled }`                          | Ortho modu                                                                                                                                                                                                        |
 | `{ type: 'polar-panel', open }`                           | Kutupsal açı paneli                                                                                                                                                                                               |
 | `{ type: 'set-polar', angle }`                            | Kutupsal artış listesinden `number`, veya temizlemek için `null`                                                                                                                                                  |
+| `{ type: 'mouse-settings' }` | iframe içindeki fare düğmesi iletişim kutusunu açar → `awaiting-user`. Zaten açıkken yeniden açmak `busy` döner |
+| `{ type: 'set-mouse-bindings', bindings, persist? }` | 2B/3B düğme atamalarını hemen değiştirir. Yalnızca `persist: true` sonraki oturumlara kaydeder (varsayılan `false`). `zoom: null` veya `zoom` atlamak, sürükleyerek yakınlaştırma düğmesi olmadığı anlamına gelir. Bu görüntüleyicide sürükleyerek yakınlaştırma hareketi yoktur; yakınlaştırmaya bir düğme vermek `invalid-command` döner. Fare ayarları iletişim kutusu açıkken `busy` |
 | `{ type: 'set-cursor-reporting', enabled }`               | `cursor` mesajlarına abone ol / aboneliği bırak (varsayılan olarak kapalı)                                                                                                                                        |
 | `{ type: 'set-camera-reporting', enabled }`               | `camera` mesajlarını aç / kapat (varsayılan olarak kapalı)                                                                                                                                                        |
 
@@ -335,6 +337,10 @@ Komutlar görüntüleyici tarafında sıralanır: düzen değişimi bitmeden son
     polar: boolean
     polarAngle: number | null
     polarPanelOpen: boolean
+    mouseBindings: {
+      '2d': { select, pan, confirm }
+      '3d': { select, pan, confirm, orbit }
+    }
   }
 }
 ```

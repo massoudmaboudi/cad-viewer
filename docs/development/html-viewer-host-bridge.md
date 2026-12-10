@@ -300,6 +300,8 @@ final camera); relative `pan` does not coalesce.
 | `{ type: 'set-ortho', enabled }`                          | Ortho mode                                                                                                                                                        |
 | `{ type: 'polar-panel', open }`                           | Polar angle panel                                                                                                                                                 |
 | `{ type: 'set-polar', angle }`                            | `number` from the polar increment list, or `null` to clear                                                                                                        |
+| `{ type: 'mouse-settings' }` | Opens the in-iframe mouse-bindings dialog → `awaiting-user`. A second open while it is open returns `busy` |
+| `{ type: 'set-mouse-bindings', bindings, persist? }` | Replace 2D/3D button assignments immediately. `persist: true` stores them for later sessions (default `false`). `zoom: null` or omitting `zoom` means no drag-zoom button; a zoom button is `invalid-command` because this viewer has no drag-to-zoom gesture. `busy` while the mouse-settings dialog is open |
 | `{ type: 'set-cursor-reporting', enabled }`               | Opt in to / out of `cursor` messages (off by default)                                                                                                             |
 | `{ type: 'set-camera-reporting', enabled }`               | Opt in to / out of `camera` messages (off by default)                                                                                                             |
 
@@ -345,6 +347,10 @@ Measure and markup commands require `viewerMode: 'measure'` (the default). View-
     polar: boolean
     polarAngle: number | null
     polarPanelOpen: boolean
+    mouseBindings: {
+      '2d': { select, pan, confirm }
+      '3d': { select, pan, confirm, orbit }
+    }
   }
 }
 ```

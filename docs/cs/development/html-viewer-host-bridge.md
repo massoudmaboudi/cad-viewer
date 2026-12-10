@@ -290,6 +290,8 @@ Příkazy se serializují na straně prohlížeče: přepnutí rozvržení skon�
 | `{ type: 'set-ortho', enabled }`                          | Ortho režim                                                                                                                                                                                 |
 | `{ type: 'polar-panel', open }`                           | Panel polárního úhlu                                                                                                                                                                        |
 | `{ type: 'set-polar', angle }`                            | `number` ze seznamu polárních přírůstků, nebo `null` pro vymazání                                                                                                                           |
+| `{ type: 'mouse-settings' }` | Otevře dialog přiřazení tlačítek myši v iframe → `awaiting-user`. Opětovné otevření, když už je otevřený, vrátí `busy` |
+| `{ type: 'set-mouse-bindings', bindings, persist? }` | Okamžitě nahradí přiřazení tlačítek 2D/3D. Do dalších relací se uloží jen při `persist: true` (výchozí `false`). `zoom: null` nebo vynechání `zoom` znamená žádné tlačítko pro přiblížení tažením. Tento prohlížeč gesto přiblížení tažením nemá, takže tlačítko pro zoom vrátí `invalid-command`. Dokud je dialog nastavení myši otevřený, vrací `busy` |
 | `{ type: 'set-cursor-reporting', enabled }`               | Přihlášení / odhlášení odběru zpráv `cursor` (ve výchozím stavu vypnuto)                                                                                                                    |
 | `{ type: 'set-camera-reporting', enabled }`               | Zapnutí / vypnutí zpráv `camera` (ve výchozím stavu vypnuto)                                                                                                                                |
 
@@ -335,6 +337,10 @@ Příkazy měření a markup vyžadují `viewerMode: 'measure'` (výchozí). Exp
     polar: boolean
     polarAngle: number | null
     polarPanelOpen: boolean
+    mouseBindings: {
+      '2d': { select, pan, confirm }
+      '3d': { select, pan, confirm, orbit }
+    }
   }
 }
 ```

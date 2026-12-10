@@ -16,6 +16,18 @@ kompatibilní rozšíření verze mostu 1. `pan` a `fit-bounds` zůstávají pou
 Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#camera-reporting).
 :::
 
+::: info Tlačítka myši hostitele HTML
+Hostitelský most HTML přidává `mouse-settings` a `set-mouse-bindings` a do
+`AcExHtmlHostState.settings` pole `mouseBindings`. Částečné aktualizace se
+použijí ihned a neuvedené akce zachovají stávající přiřazení. Výsledné úplné
+nastavení se do dalších relací uloží jen při `persist: true` (výchozí `false`).
+`zoom: null` nebo vynechání `zoom` znamená, že není tlačítko pro přiblížení
+tažením. Tento prohlížeč gesto přiblížení tažením nemá, takže tlačítko pro zoom
+odmítne s `invalid-command`. `mouse-settings` vrací `awaiting-user`; opětovné
+otevření nebo `set-mouse-bindings`, dokud je dialog otevřený, vrací `busy`.
+Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#4-katalog-příkazů).
+:::
+
 ## 1.8.7: Ovládání 2D kamery HTML hostitele
 
 ::: info Ovládání 2D kamery HTML hostitele

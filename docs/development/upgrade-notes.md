@@ -15,6 +15,18 @@ orbit camera reports. The bridge remains version 1. See
 [HTML Viewer Host Bridge](./html-viewer-host-bridge#camera-reporting).
 :::
 
+::: info HTML host mouse bindings
+The HTML host bridge adds `mouse-settings` and `set-mouse-bindings`, and
+`settings.mouseBindings` on `AcExHtmlHostState`. Partial updates apply
+immediately and preserve omitted actions. The resulting full mapping is stored
+for later sessions only when `persist` is `true` (default `false`).
+`zoom: null`, or omitting `zoom`, means no drag-zoom button. This viewer rejects
+a drag-zoom button with `invalid-command` because it has no drag-to-zoom
+gesture. `mouse-settings` returns `awaiting-user`; reopening it or calling
+`set-mouse-bindings` while the dialog is open returns `busy`. See
+[HTML Viewer Host Bridge](./html-viewer-host-bridge#4-command-catalog).
+:::
+
 ## 1.8.7: HTML host 2D camera controls
 
 ::: info HTML host 2D camera controls

@@ -15,7 +15,8 @@ import {
 
 import {
   AcApMouseBindingError,
-  acapResolveMouseBindings
+  acapResolveMouseBindings,
+  type AcApMouseBindings
 } from './AcExHtmlSimpleViewerUi.js'
 
 const MAX_HOST_PAN_CSS_PIXELS = 1_000_000
@@ -134,22 +135,41 @@ function isFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value)
 }
 
-function isValidMouseBindings(value: unknown): boolean {
-  if (!isRecord(value)) return false
+/**
+ * Normalizes host mouse bindings for the offline HTML viewer.
+ *
+ * Drag-zoom is not a gesture here. `zoom: null` means unassigned and is
+ * dropped so it is not written to storage, where the loader would treat the
+ * unknown key as corrupt and fall back to defaults. A zoom button is rejected.
+ *
+ * @param value - Host `set-mouse-bindings` payload.
+ * @returns Resolved 2D/3D bindings, or undefined when the payload is invalid.
+ */
+export function acexHtmlResolveHostMouseBindings(
+  value: unknown
+): AcApMouseBindings | undefined {
+  if (!isRecord(value)) return undefined
+  if (Object.keys(value).some(key => key !== '2d' && key !== '3d')) {
+    return undefined
+  }
+  const normalized: Record<string, unknown> = {}
   for (const mode of ['2d', '3d'] as const) {
     const bindings = value[mode]
-    if (!isRecord(bindings)) return false
+    if (!isRecord(bindings)) return undefined
     const actions =
       mode === '2d'
-        ? ['select', 'pan', 'confirm']
-        : ['select', 'pan', 'confirm', 'orbit']
-    if (actions.some(action => bindings[action] === undefined)) return false
+        ? (['select', 'pan', 'confirm'] as const)
+        : (['select', 'pan', 'confirm', 'orbit'] as const)
+    if (actions.some(action => bindings[action] === undefined)) return undefined
+    if ('zoom' in bindings && bindings.zoom !== null) return undefined
+    const rest: Record<string, unknown> = {}
+    for (const action of actions) rest[action] = bindings[action]
+    normalized[mode] = rest
   }
   try {
-    acapResolveMouseBindings(value)
-    return true
+    return acapResolveMouseBindings(normalized)
   } catch (error) {
-    if (error instanceof AcApMouseBindingError) return false
+    if (error instanceof AcApMouseBindingError) return undefined
     throw error
   }
 }
@@ -187,7 +207,7 @@ function isCommand(value: unknown): value is AcExHtmlHostCommand {
     case 'set-mouse-bindings':
       return (
         (value.persist === undefined || typeof value.persist === 'boolean') &&
-        isValidMouseBindings(value.bindings)
+        acexHtmlResolveHostMouseBindings(value.bindings) !== undefined
       )
     case 'set-orbit':
       return typeof value.enabled === 'boolean'

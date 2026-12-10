@@ -27,7 +27,10 @@ export interface AcExHtmlHostMouseBindings {
     select: AcExHtmlHostMouseButton
     pan: AcExHtmlHostMouseButton
     confirm: AcExHtmlHostMouseButton
-    /** Drag zoom, when supported by the viewer; unsupported viewers reject it. */
+    /**
+     * Drag zoom, when the viewer has that gesture.
+     * `null` means unassigned. This offline viewer rejects a button value.
+     */
     zoom?: AcExHtmlHostMouseButton | null
   }
   /** Assignments used in a 3D view. */
@@ -36,7 +39,10 @@ export interface AcExHtmlHostMouseBindings {
     pan: AcExHtmlHostMouseButton
     confirm: AcExHtmlHostMouseButton
     orbit: AcExHtmlHostMouseButton
-    /** Drag zoom, when supported by the viewer; unsupported viewers reject it. */
+    /**
+     * Drag zoom, when the viewer has that gesture.
+     * `null` means unassigned. This offline viewer rejects a button value.
+     */
     zoom?: AcExHtmlHostMouseButton | null
   }
 }
