@@ -289,7 +289,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'set-ortho', enabled }`                          | 正交模式                                                                                                                          |
 | `{ type: 'polar-panel', open }`                           | 极轴角度面板                                                                                                                      |
 | `{ type: 'set-polar', angle }`                            | 极轴增量列表中的 `number`，或 `null` 清除                                                                                         |
-| `{ type: 'set-cursor-reporting', enabled }`               | 订阅 / 取消订阅 `cursor` 消息（默认关闭）                                                                                         |
+| `{ type: 'set-cursor-reporting', enabled, depth? }`       | 启用 / 停止 `cursor` 消息（默认关闭）。在 3D 轨道视图中，`depth: true` 会启用 GPU 三角网格深度拾取；默认值为 `false` |
 | `{ type: 'set-camera-reporting', enabled }`               | 启用 / 停止 `camera` 消息（默认关闭）                                                                                             |
 
 测量与批注命令需要 `viewerMode: 'measure'`（默认）。纯查看导出以 `unsupported` 拒绝它们。
@@ -359,10 +359,11 @@ window.addEventListener('message', event => {
 | 方面            | 行为                                                                                                                                                                                                                                                  |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 默认            | 关闭。关闭时查看器不跟踪指针移动，也不发送任何消息                                                                                                                                                                                                    |
-| 消息            | `{ channel, version, type: 'cursor', cursor }`，其中 `cursor: { x: number; y: number; z: number \| null } \| null`                                                                                                                                    |
+| 消息            | `{ channel, version, type: 'cursor', cursor }`，其中 `cursor: { x: number; y: number; z: number \| null; source?: 'geometry' \| 'plane' } \| null`                                                                                                                                         |
 | `x`、`y`        | **当前布局**的绘图单位：模型空间为 WCS 模型坐标，图纸布局为图纸空间坐标。通过图纸视口看到的模型图形**不会**被换算回模型坐标。可用状态中的 `activeLayoutId` / `layouts[].isModelSpace` 标注读数。导出的查看器没有实时 UCS，因此这些坐标从不是 UCS 坐标 |
 | 2D 中的 `z`     | 始终为 `0`：2D 视图绘制在构造平面上，不会采样抬高的几何                                                                                                                                                                                               |
-| 3D 轨道中的 `z` | `null`。查看器不会对场景做射线拾取来获得深度，因此光标下的深度未知。此时 `x` / `y` 为光标射线与 WCS `z = 0` 平面的交点；当视线方向与该平面平行时，整个 `cursor` 为 `null`                                                                             |
+| 3D 轨道中的 `z` | 未启用 `depth: true` 时为 `null`，`x` / `y` 是光标射线与 WCS `z = 0` 平面的交点。启用深度后，命中三角网格会返回世界坐标和 `source: 'geometry'`；未命中则回退到平面，返回 `z: null` 和 `source: 'plane'`。仅有线或点的几何不会被拾取。未命中网格且视线平行于平面时，整个 `cursor` 为 `null` |
+| 成本和范围      | 深度拾取默认关闭。每个报告的指针帧都会将可见网格场景的一个像素渲染到 GPU 目标，并同步读取深度；工作量随可见网格绘制调用数增加，GPU 读回可能造成等待。仅在需要 3D Z 读数时启用 |
 | `null`          | 指针在画布外或被取消、刚刚关闭了报告，或无可用位置                                                                                                                                                                                                    |
 | 频率            | 每个动画帧最多一条消息，不重复发送未变化的值。视图变化（滚轮缩放、切换布局、轨道旋转）后，静止的指针会被重新报告                                                                                                                                      |
 | 指针类型        | 仅鼠标和手写笔。触摸指针没有悬停位置，会被忽略                                                                                                                                                                                                        |

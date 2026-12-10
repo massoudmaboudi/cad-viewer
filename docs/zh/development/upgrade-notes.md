@@ -15,6 +15,16 @@ title: '版本升级变更记录'
 [HTML 查看器宿主桥接](./html-viewer-host-bridge#相机报告)。
 :::
 
+::: info 可选的 HTML 宿主光标深度拾取
+发送 `{ type: 'set-cursor-reporting', enabled: true, depth: true }` 可在 3D
+轨道视图中启用 GPU 深度拾取。命中三角网格时返回世界坐标
+`{ x, y, z, source: 'geometry' }`；未命中时回退到现有 WCS `z = 0` 平面，
+返回 `source: 'plane'` 和 `z: null`。仅有线或点的几何不会被拾取。每个报告的
+指针帧会渲染一个像素的深度通道并同步读取，GPU 读回可能造成等待；默认关闭。
+2D 和默认 3D 光标行为不变。参见
+[HTML 查看器宿主桥接](./html-viewer-host-bridge#cursor-coordinates)。
+:::
+
 ## 1.8.7：HTML 宿主 2D 相机控制
 
 ::: info HTML 宿主 2D 相机控制

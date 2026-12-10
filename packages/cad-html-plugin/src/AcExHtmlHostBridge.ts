@@ -278,9 +278,13 @@ function isCommand(value: unknown): value is AcExHtmlHostCommand {
       return ACEX_HTML_LOCALES.some(locale => locale === value.locale)
     case 'set-simulated-mouse':
     case 'set-ortho':
-    case 'set-cursor-reporting':
     case 'set-camera-reporting':
       return typeof value.enabled === 'boolean'
+    case 'set-cursor-reporting':
+      return (
+        typeof value.enabled === 'boolean' &&
+        (value.depth === undefined || typeof value.depth === 'boolean')
+      )
     case 'set-polar':
       return (
         value.angle === null ||

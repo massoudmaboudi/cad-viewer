@@ -118,6 +118,10 @@ import {
   setupAcExHtmlHostCursor
 } from './AcExHtmlHostCursor.js'
 import {
+  acexHtmlCreateHostDepthPicker,
+  type AcExHtmlHostDepthPicker
+} from './AcExHtmlHostDepthPicker.js'
+import {
   type AcExHtmlMainToolbarController,
   type AcExHtmlMainToolbarHandlers,
   setupAcExHtmlMainToolbar
@@ -2083,6 +2087,8 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
   let markup: AcExMarkupController | null = null
   let hostBridge: ReturnType<typeof setupAcExHtmlHostBridge> | null = null
   let hostCursor: AcExHtmlHostCursorController | null = null
+  let hostDepthPicker: AcExHtmlHostDepthPicker | null = null
+  let hostCursorDepthPickingEnabled = false
   let hostCameraReporter: AcExHtmlHostCameraReporter | null = null
   let hostCameraRenderHook: (() => void) | null = null
   let hostStateTimer: number | null = null
@@ -4147,7 +4153,16 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
     clientY: number
   ): AcExHtmlHostCursor => {
     const rect = renderer.domElement.getBoundingClientRect()
-    return acexHtmlResolveHostCursor({
+    if (is3DOrbitEnabled && hostCursorDepthPickingEnabled) {
+      hostDepthPicker ??= acexHtmlCreateHostDepthPicker({
+        renderer,
+        scene,
+        modelRoot
+      })
+      const hit = hostDepthPicker.pick(orbitCamera, clientX, clientY)
+      if (hit) return { ...hit, source: 'geometry' }
+    }
+    const cursor = acexHtmlResolveHostCursor({
       rect,
       clientX,
       clientY,
@@ -4163,6 +4178,11 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
         return { x: wcs.x, y: wcs.y }
       }
     })
+    if (!cursor) return null
+    if (is3DOrbitEnabled && hostCursorDepthPickingEnabled) {
+      return { ...cursor, source: 'plane' }
+    }
+    return cursor
   }
 
   const executeHostCommand = async (
@@ -4620,7 +4640,10 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
         requireReview().settings.setPolarAngle(command.angle)
         break
       case 'set-cursor-reporting':
+        hostCursorDepthPickingEnabled =
+          command.enabled && command.depth === true
         hostCursor?.setEnabled(command.enabled)
+        hostCursor?.refresh()
         break
       case 'set-camera-reporting':
         if (command.enabled) requireGeometry()
@@ -4726,6 +4749,8 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
     viewCubeOverlay?.dispose()
     hostCursor?.dispose()
     hostCursor = null
+    hostDepthPicker?.dispose()
+    hostDepthPicker = null
     hostCameraReporter?.dispose()
     hostCameraReporter = null
     hostCameraRenderHook = null

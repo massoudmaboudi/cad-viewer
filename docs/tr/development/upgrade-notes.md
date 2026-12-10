@@ -16,6 +16,17 @@ uyumlu eklemedir. `pan` ve `fit-bounds` 2B ile sınırlı kalır.
 [HTML görüntüleyici ana bilgisayar köprüsü](./html-viewer-host-bridge#camera-reporting) bölümüne bakın.
 :::
 
+::: info İsteğe bağlı HTML ana bilgisayar imleci derinlik seçimi
+`{ type: 'set-cursor-reporting', enabled: true, depth: true }`, 3B yörüngede GPU
+derinlik seçimini açar. Üçgen ağ isabeti dünya koordinatlarını
+`{ x, y, z, source: 'geometry' }` döndürür; isabet yoksa mevcut WCS `z = 0`
+düzlemine geri dönülür ve `source: 'plane'`, `z: null` verilir. Yalnızca çizgi
+veya noktalardan oluşan geometri seçilmez. Raporlanan her işaretçi karesinde bir
+piksellik derinlik geçişi oluşturulup eşzamanlı okunduğundan GPU okuması beklemeye
+neden olabilir; istenmediği sürece kapalıdır. 2B ve varsayılan 3B imleç davranışı
+değişmez. [HTML görüntüleyici ana bilgisayar köprüsü](./html-viewer-host-bridge#cursor-coordinates) bölümüne bakın.
+:::
+
 ## 1.8.7: HTML ana bilgisayar 2B kamera denetimleri
 
 ::: info HTML ana bilgisayar 2B kamera denetimleri

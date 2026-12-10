@@ -25,7 +25,7 @@ export interface AcExHtmlHostCursorController {
 
 function sameCursor(a: AcExHtmlHostCursor, b: AcExHtmlHostCursor): boolean {
   if (a === null || b === null) return a === b
-  return a.x === b.x && a.y === b.y && a.z === b.z
+  return a.x === b.x && a.y === b.y && a.z === b.z && a.source === b.source
 }
 
 /**

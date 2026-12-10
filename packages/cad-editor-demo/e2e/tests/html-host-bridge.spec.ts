@@ -261,6 +261,21 @@ test.beforeAll(async () => {
     '/orbit.html',
     acexHtmlPackHtml(orbitSnapshot, { viewerRuntime, hostBridge })
   )
+  const depthSnapshot = snapshot('view', false)
+  depthSnapshot.meta.enable3DNavigation = true
+  depthSnapshot.layouts[0]!.lineBatches = []
+  depthSnapshot.layouts[0]!.meshBatches.push({
+    layer: '0',
+    color: 0xffffff,
+    offset: [50, 50, 80],
+    positions: Float32Array.from([
+      -40, -40, 0, 40, -40, 0, 40, 40, 0, -40, -40, 0, 40, 40, 0, -40, 40, 0
+    ])
+  })
+  html(
+    '/depth.html',
+    acexHtmlPackHtml(depthSnapshot, { viewerRuntime, hostBridge })
+  )
   html(
     '/view.html',
     acexHtmlPackHtml(snapshot('view', false), { viewerRuntime, hostBridge })
@@ -2520,6 +2535,36 @@ test('reports no depth in 3D orbit and recovers in 2D', async ({ page }) => {
   expect(latest?.z).toBe(0)
 })
 
+test('opts in to GPU mesh depth picking with a plane fallback', async ({
+  page
+}) => {
+  await openHost(page, 'depth.html')
+  const bounds = await canvasBounds(page)
+  const x = bounds.x + bounds.width / 2
+  const y = bounds.y + bounds.height / 2
+  success(
+    await command(page, {
+      type: 'set-cursor-reporting',
+      enabled: true,
+      depth: true
+    })
+  )
+  success(await command(page, { type: 'set-orbit', enabled: true }))
+  await page.mouse.move(x - 15, y - 15)
+  await page.mouse.move(x, y)
+  await expect
+    .poll(async () => (await cursorMessages(page)).at(-1)?.source)
+    .toBe('geometry')
+  const hit = (await cursorMessages(page)).at(-1)
+  expect(hit?.z).toBeCloseTo(80, 1)
+
+  await page.mouse.move(bounds.x + bounds.width * 0.9, y)
+  await expect
+    .poll(async () => (await cursorMessages(page)).at(-1)?.source)
+    .toBe('plane')
+  expect((await cursorMessages(page)).at(-1)?.z).toBeNull()
+})
+
 test('rejects a malformed cursor reporting command', async ({ page }) => {
   await openHost(page)
   const response = await command(page, {
@@ -2533,6 +2578,16 @@ test('rejects a malformed cursor reporting command', async ({ page }) => {
   await page.mouse.move(100, 100)
   await page.waitForTimeout(200)
   expect(await cursorMessages(page)).toEqual([])
+  expect(
+    await command(page, {
+      type: 'set-cursor-reporting',
+      enabled: true,
+      depth: 'yes'
+    } as unknown as AcExHtmlHostCommand)
+  ).toMatchObject({
+    ok: false,
+    error: { code: 'invalid-command' }
+  })
 })
 
 async function checkRgbBackgrounds(page: Page) {

@@ -138,9 +138,10 @@ export type AcExHtmlHostCommand =
   | { type: 'set-camera-reporting'; enabled: boolean }
   /**
    * Opt in to, or out of, `cursor` messages. Reporting is off by default and
-   * the viewer does no pointer tracking while it is off.
+   * the viewer does no pointer tracking while it is off. In 3D orbit, `depth`
+   * opts in to GPU picking of triangle meshes and defaults to false.
    */
-  | { type: 'set-cursor-reporting'; enabled: boolean }
+  | { type: 'set-cursor-reporting'; enabled: boolean; depth?: boolean }
 
 /**
  * Cursor position in drawing units, or `null` when no position is available:
@@ -157,15 +158,20 @@ export type AcExHtmlHostCommand =
  *
  * `z` depends on the view:
  * - 2D view: always `0`, the plane the 2D view is drawn on.
- * - 3D orbit: the viewer does not pick scene depth under the cursor, so `z` is
- *   `null`. `x` and `y` are then the cursor ray's intersection with the WCS
- *   `z = 0` plane, and the whole cursor is `null` when the view direction is
- *   parallel to that plane.
+ * - 3D orbit without depth reporting: `null`; `x` and `y` are the cursor ray's
+ *   intersection with the WCS `z = 0` plane.
+ * - 3D orbit with depth reporting: a visible triangle mesh hit includes its
+ *   world-space `z` and `source: 'geometry'`. A miss falls back to the `z = 0`
+ *   plane with `z: null` and `source: 'plane'`. Line- and point-only geometry
+ *   is not depth-picked. The whole cursor is `null` when the view direction is
+ *   parallel to that plane and no mesh is hit.
  */
 export type AcExHtmlHostCursor = {
   x: number
   y: number
   z: number | null
+  /** Present for opt-in 3D depth reporting. */
+  source?: 'geometry' | 'plane'
 } | null
 
 /** Camera state and 2D / 3D transforms sent by opt-in camera reporting. */

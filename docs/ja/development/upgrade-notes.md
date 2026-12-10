@@ -16,6 +16,17 @@ title: 'リリース別アップグレード変更履歴'
 2D 専用です。[HTML ビューアのホストブリッジ](./html-viewer-host-bridge#camera-reporting)を参照してください。
 :::
 
+::: info HTML ホスト カーソル深度取得（オプション）
+`{ type: 'set-cursor-reporting', enabled: true, depth: true }` を指定すると、
+3D オービット中に GPU 深度取得を有効にします。三角形メッシュにヒットすると
+ワールド座標 `{ x, y, z, source: 'geometry' }` を返し、ヒットしない場合は
+既存の WCS `z = 0` 平面にフォールバックして `source: 'plane'` と `z: null` を
+返します。線分または点だけのジオメトリは取得しません。報告対象のポインター
+フレームごとに 1 ピクセルの深度パスを描画して同期読み取りするため、GPU
+読み取りで待ちが発生することがあります。明示的に要求しない限り無効です。
+2D と既定の 3D カーソル動作は変わりません。[HTML ビューアのホストブリッジ](./html-viewer-host-bridge#cursor-coordinates)を参照してください。
+:::
+
 ## 1.8.7: HTML ホスト 2D カメラ操作
 
 ::: info HTML ホスト 2D カメラ操作

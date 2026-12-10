@@ -15,6 +15,17 @@ title: '릴리스별 업그레이드 변경 기록'
 계속 2D 전용입니다. [HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#camera-reporting)를 참조하세요.
 :::
 
+::: info 선택적 HTML 호스트 커서 깊이 선택
+`{ type: 'set-cursor-reporting', enabled: true, depth: true }`를 지정하면 3D
+궤도에서 GPU 깊이 선택을 활성화합니다. 삼각형 메시를 맞추면 월드 좌표
+`{ x, y, z, source: 'geometry' }`를 반환하고, 맞추지 못하면 기존 WCS
+`z = 0` 평면으로 대체하여 `source: 'plane'`, `z: null`을 반환합니다. 선 또는
+점만 있는 형상은 선택하지 않습니다. 보고되는 포인터 프레임마다 1픽셀 깊이
+패스를 렌더링하고 동기식으로 읽으므로 GPU 읽기가 대기 시간을 유발할 수
+있습니다. 요청하지 않으면 깊이 선택은 꺼져 있습니다. 2D 및 기본 3D 커서
+동작은 변경되지 않습니다. [HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#cursor-coordinates)를 참조하세요.
+:::
+
 ## 1.8.7: HTML 호스트 2D 카메라 제어
 
 ::: info HTML 호스트 2D 카메라 제어

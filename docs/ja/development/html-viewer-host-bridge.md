@@ -290,7 +290,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'set-ortho', enabled }`                          | 直交モード                                                                                                                                                                                   |
 | `{ type: 'polar-panel', open }`                           | 極座標角度パネル                                                                                                                                                                             |
 | `{ type: 'set-polar', angle }`                            | 極座標増分リストの `number`、またはクリアするには `null`                                                                                                                                     |
-| `{ type: 'set-cursor-reporting', enabled }`               | `cursor` メッセージの購読を開始 / 停止（既定はオフ）                                                                                                                                         |
+| `{ type: 'set-cursor-reporting', enabled, depth? }`       | `cursor` メッセージの購読を開始 / 停止（既定はオフ）。3D オービット中の `depth: true` は GPU による三角形メッシュの深度取得を有効にします（既定は `false`） |
 | `{ type: 'set-camera-reporting', enabled }`               | `camera` メッセージの購読を開始 / 停止（既定はオフ）                                                                                                                                         |
 
 計測とマークアップ コマンドには `viewerMode: 'measure'`（デフォルト）が必要です。表示専用エクスポートでは `unsupported` で拒否されます。
@@ -347,6 +347,8 @@ function renderHostUi(_state: AcExHtmlHostState) {
 
 ```ts
 sendCommand({ type: 'set-cursor-reporting', enabled: true })
+// Optional: request 3D triangle-mesh depth picks.
+sendCommand({ type: 'set-cursor-reporting', enabled: true, depth: true })
 
 window.addEventListener('message', event => {
   if (event.source !== iframe.contentWindow || event.origin !== viewerOrigin)
@@ -360,10 +362,11 @@ window.addEventListener('message', event => {
 | 項目                  | 動作                                                                                                                                                                                                                                                                                                                                                                                  |
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 既定                  | オフ。オフの間、ビューアーはポインターの移動を追跡せず、何も送信しません                                                                                                                                                                                                                                                                                                              |
-| メッセージ            | `{ channel, version, type: 'cursor', cursor }`。`cursor: { x: number; y: number; z: number \| null } \| null`                                                                                                                                                                                                                                                                         |
+| メッセージ            | `{ channel, version, type: 'cursor', cursor }`。`cursor: { x: number; y: number; z: number \| null; source?: 'geometry' \| 'plane' } \| null`                                                                                                                                                                                                                                        |
 | `x`、`y`              | **アクティブなレイアウト**の作図単位です。モデル空間では WCS のモデル座標、ペーパー レイアウトではペーパー空間座標です。ペーパー ビューポート越しに見えるモデル図形は、モデル座標に**変換されません**。状態の `activeLayoutId` / `layouts[].isModelSpace` で表示のラベルを切り替えてください。エクスポートされたビューアーにはライブの UCS がないため、UCS 座標になることはありません |
 | 2D での `z`           | 常に `0`。2D ビューは作図平面に描画され、持ち上がったジオメトリはサンプリングしません                                                                                                                                                                                                                                                                                                 |
-| 3D オービットでの `z` | `null`。ビューアーは選択深度を得るためのシーンのレイキャストを行わないため、カーソル下の深度は不明です。この場合 `x` / `y` はカーソル レイと WCS の `z = 0` 平面との交点で、視線方向がその平面と平行なときは `cursor` 全体が `null` になります                                                                                                                                        |
+| 3D オービットでの `z` | `depth: true` を指定しない場合は `null` で、`x` / `y` はカーソル レイと WCS の `z = 0` 平面との交点です。深度取得を有効にすると、三角形メッシュへのヒットはワールド座標と `source: 'geometry'` を返し、ヒットしない場合は `z: null` と `source: 'plane'` を返します。線分または点だけのジオメトリは取得しません。メッシュに当たらず視線が平面と平行な場合、`cursor` 全体が `null` になります |
+| コストと対象          | 深度取得は既定でオフです。報告対象のポインター フレームごとに、可視メッシュ シーンの 1 ピクセルを GPU ターゲットに描画して深度を同期読み取りします。処理量は可視メッシュの描画コール数に応じて増え、GPU 読み取りで待ちが発生することがあります。3D の Z 表示が必要な場合だけ有効にしてください |
 | `null`                | ポインターがキャンバス外にある、またはキャンセルされた、報告がオフにされた直後、または位置を取得できない                                                                                                                                                                                                                                                                              |
 | 頻度                  | アニメーション フレームごとに最大 1 件。変化のない値は再送しません。ビューが変わった後（ホイール ズーム、レイアウト切り替え、オービット）は、静止したポインターも再報告されます                                                                                                                                                                                                       |
 | ポインター            | マウスとペンのみ。タッチ ポインターにはホバー位置がないため無視されます                                                                                                                                                                                                                                                                                                               |

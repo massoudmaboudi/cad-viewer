@@ -290,7 +290,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'set-ortho', enabled }`                          | 직교 모드                                                                                                                                                                   |
 | `{ type: 'polar-panel', open }`                           | 극좌표 각도 패널                                                                                                                                                            |
 | `{ type: 'set-polar', angle }`                            | 극좌표 증분 목록의 `number`, 또는 `null`로 지우기                                                                                                                           |
-| `{ type: 'set-cursor-reporting', enabled }`               | `cursor` 메시지 구독 시작 / 중지(기본값은 꺼짐)                                                                                                                             |
+| `{ type: 'set-cursor-reporting', enabled, depth? }`       | `cursor` 메시지 구독을 시작하거나 중지합니다(기본값은 꺼짐). 3D 궤도에서 `depth: true`를 지정하면 GPU를 사용한 삼각형 메시 깊이 선택을 활성화합니다(기본값 `false`) |
 | `{ type: 'set-camera-reporting', enabled }`               | `camera` 메시지 구독 시작 / 중지(기본값은 꺼짐)                                                                                                                             |
 
 측정 및 마크업 명령은 `viewerMode: 'measure'`(기본값)가 필요합니다. 보기 전용 내보내기에서는 `unsupported`로 거부됩니다.
@@ -347,6 +347,8 @@ function renderHostUi(_state: AcExHtmlHostState) {
 
 ```ts
 sendCommand({ type: 'set-cursor-reporting', enabled: true })
+// Optional: request 3D triangle-mesh depth picks.
+sendCommand({ type: 'set-cursor-reporting', enabled: true, depth: true })
 
 window.addEventListener('message', event => {
   if (event.source !== iframe.contentWindow || event.origin !== viewerOrigin)
@@ -360,10 +362,11 @@ window.addEventListener('message', event => {
 | 항목          | 동작                                                                                                                                                                                                                                                                                                                                            |
 | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 기본값        | 꺼짐. 꺼져 있는 동안 뷰어는 포인터 이동을 추적하지 않으며 아무것도 보내지 않습니다                                                                                                                                                                                                                                                              |
-| 메시지        | `{ channel, version, type: 'cursor', cursor }`, `cursor: { x: number; y: number; z: number \| null } \| null`                                                                                                                                                                                                                                   |
+| 메시지        | `{ channel, version, type: 'cursor', cursor }`, `cursor: { x: number; y: number; z: number \| null; source?: 'geometry' \| 'plane' } \| null`                                                                                                                                                                                                  |
 | `x`, `y`      | **활성 레이아웃**의 도면 단위입니다. 모형 공간에서는 WCS 모형 좌표, 도면 배치에서는 도면 공간 좌표입니다. 도면 뷰포트를 통해 보이는 모형 도면은 모형 좌표로 **변환되지 않습니다**. 상태의 `activeLayoutId` / `layouts[].isModelSpace`로 표시 라벨을 구분하세요. 내보낸 뷰어에는 라이브 UCS가 없으므로 UCS 좌표가 아닙니다                       |
 | 2D의 `z`      | 항상 `0`입니다. 2D 뷰는 작도 평면에 그려지며 높이가 있는 형상은 샘플링하지 않습니다                                                                                                                                                                                                                                                             |
-| 3D 궤도의 `z` | `null`입니다. 뷰어는 선택 깊이를 얻기 위한 장면 레이캐스트를 하지 않으므로 커서 아래의 깊이를 알 수 없습니다. 이때 `x` / `y`는 커서 광선이 WCS `z = 0` 평면과 만나는 지점이며, 시선 방향이 그 평면과 평행하면 `cursor` 전체가 `null`입니다                                                                                                      |
+| 3D 궤도의 `z` | `depth: true`가 없으면 `null`이며 `x` / `y`는 커서 광선과 WCS `z = 0` 평면의 교점입니다. 깊이 선택을 켜면 삼각형 메시를 맞춘 경우 월드 좌표와 `source: 'geometry'`를 반환하고, 맞추지 못하면 `z: null`, `source: 'plane'`으로 평면 위치를 반환합니다. 선 또는 점만 있는 형상은 선택하지 않습니다. 메시를 맞추지 못하고 시선이 평면과 평행하면 `cursor` 전체가 `null`입니다 |
+| 비용 및 범위  | 깊이 선택은 기본적으로 꺼져 있습니다. 보고되는 포인터 프레임마다 보이는 메시 장면의 1픽셀을 GPU 대상으로 렌더링하고 깊이를 동기식으로 읽습니다. 작업량은 보이는 메시의 드로콜 수에 따라 증가하며 GPU 읽기가 대기 시간을 유발할 수 있습니다. 3D Z 표시가 필요할 때만 켜세요 |
 | `null`        | 포인터가 캔버스 밖에 있거나 취소됨, 보고가 방금 꺼짐, 또는 사용할 수 있는 위치가 없음                                                                                                                                                                                                                                                           |
 | 빈도          | 애니메이션 프레임당 최대 한 개의 메시지이며 변하지 않은 값은 반복하지 않습니다. 뷰가 바뀐 뒤(휠 확대/축소, 레이아웃 전환, 궤도)에는 정지한 포인터도 다시 보고됩니다                                                                                                                                                                             |
 | 포인터        | 마우스와 펜만 해당합니다. 터치 포인터는 호버 위치가 없어 무시됩니다                                                                                                                                                                                                                                                                             |

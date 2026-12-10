@@ -16,6 +16,18 @@ kompatibilní rozšíření verze mostu 1. `pan` a `fit-bounds` zůstávají pou
 Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#camera-reporting).
 :::
 
+::: info Volitelné snímání hloubky kurzoru hostitele HTML
+Příkaz `{ type: 'set-cursor-reporting', enabled: true, depth: true }` zapne
+snímání hloubky pomocí GPU v 3D orbitu. Zásah trojúhelníkové sítě vrátí světové
+souřadnice `{ x, y, z, source: 'geometry' }`; při minutí se použije stávající
+rovina WCS `z = 0` a vrátí se `source: 'plane'` s `z: null`. Samostatné čáry a
+body se nevybírají. Prohlížeč vykreslí jednobodový průchod hloubky a jednou za
+hlášený snímek ukazatele ji synchronně přečte, takže čtení z GPU může způsobit
+čekání; snímání je bez výslovného požadavku vypnuté. Chování kurzoru ve 2D i ve
+výchozím 3D se nemění. Viz
+[Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#cursor-coordinates).
+:::
+
 ## 1.8.7: Ovládání 2D kamery HTML hostitele
 
 ::: info Ovládání 2D kamery HTML hostitele

@@ -15,6 +15,17 @@ orbit camera reports. The bridge remains version 1. See
 [HTML Viewer Host Bridge](./html-viewer-host-bridge#camera-reporting).
 :::
 
+::: info Opt-in HTML host cursor depth picking
+`{ type: 'set-cursor-reporting', enabled: true, depth: true }` opts into GPU
+depth picking in 3D orbit. A triangle-mesh hit reports world-space
+`{ x, y, z, source: 'geometry' }`; a miss falls back to the existing WCS
+`z = 0` plane and reports `source: 'plane'` with `z: null`. Line- and point-only
+geometry is not picked. The viewer renders a one-pixel depth pass and
+synchronously reads it once per reported pointer frame, so GPU readback can
+stall; depth picking is off unless requested. 2D and default 3D cursor behavior
+is unchanged. See [HTML Viewer Host Bridge](./html-viewer-host-bridge#cursor-coordinates).
+:::
+
 ## 1.8.7: HTML host 2D camera controls
 
 ::: info HTML host 2D camera controls
