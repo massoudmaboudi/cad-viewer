@@ -10,6 +10,7 @@ import {
 } from '@mlightcad/cad-html-core'
 
 import {
+  acexHtmlResolveHostMouseBindings,
   setupAcExHtmlHostBridge,
   setupAcExHtmlHostLifecycleBridge
 } from '../src/AcExHtmlHostBridge'
@@ -177,15 +178,74 @@ describe('HTML host bridge', () => {
     )
   })
 
-  it('rejects an invalid mouse-binding persistence option', async () => {
+  it('accepts an unassigned zoom binding and drops it', async () => {
     const bindings: AcExHtmlHostMouseBindings = {
-      '2d': { select: 'left', pan: 'middle', confirm: 'right', zoom: 'middle' },
+      '2d': { select: 'left', pan: 'middle', confirm: 'right', zoom: null },
       '3d': {
         select: 'left',
         pan: 'middle',
         confirm: 'right',
         orbit: 'right',
-        zoom: 'middle'
+        zoom: null
+      }
+    }
+    expect(acexHtmlResolveHostMouseBindings(bindings)).toEqual({
+      '2d': { select: 'left', pan: 'middle', confirm: 'right' },
+      '3d': {
+        select: 'left',
+        pan: 'middle',
+        confirm: 'right',
+        orbit: 'right'
+      }
+    })
+    send(command({ type: 'set-mouse-bindings', bindings }))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(execute).toHaveBeenCalledWith({
+      type: 'set-mouse-bindings',
+      bindings
+    })
+  })
+
+  it('rejects a drag-zoom button this viewer cannot apply', async () => {
+    send(
+      command({
+        type: 'set-mouse-bindings',
+        bindings: {
+          '2d': {
+            select: 'left',
+            pan: 'middle',
+            confirm: 'right',
+            zoom: 'middle'
+          },
+          '3d': {
+            select: 'left',
+            pan: 'middle',
+            confirm: 'right',
+            orbit: 'right'
+          }
+        }
+      })
+    )
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(execute).not.toHaveBeenCalled()
+    expect(post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'result',
+        ok: false,
+        error: expect.objectContaining({ code: 'invalid-command' })
+      }),
+      'https://trusted.example'
+    )
+  })
+
+  it('rejects an invalid mouse-binding persistence option', async () => {
+    const bindings: AcExHtmlHostMouseBindings = {
+      '2d': { select: 'left', pan: 'middle', confirm: 'right' },
+      '3d': {
+        select: 'left',
+        pan: 'middle',
+        confirm: 'right',
+        orbit: 'right'
       }
     }
     send(
