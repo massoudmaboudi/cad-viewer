@@ -4003,14 +4003,25 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
   const resolveHostCursor = (
     clientX: number,
     clientY: number
-  ): AcExHtmlHostCursor =>
-    acexHtmlResolveHostCursor({
-      rect: renderer.domElement.getBoundingClientRect(),
+  ): AcExHtmlHostCursor => {
+    const rect = renderer.domElement.getBoundingClientRect()
+    return acexHtmlResolveHostCursor({
+      rect,
       clientX,
       clientY,
       orbitCamera: is3DOrbitEnabled ? orbitCamera : null,
-      screenToWcs
+      // Reuse the rect already read above; screenToWcs would query again.
+      screenToWcs: (x, y) => {
+        if (rect.width <= 0 || rect.height <= 0) return { x: 0, y: 0 }
+        const wcs = new THREE.Vector3(
+          ((x - rect.left) / rect.width) * 2 - 1,
+          -(((y - rect.top) / rect.height) * 2 - 1),
+          0
+        ).unproject(camera)
+        return { x: wcs.x, y: wcs.y }
+      }
     })
+  }
 
   const executeHostCommand = async (
     command: AcExHtmlHostCommand

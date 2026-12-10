@@ -32,9 +32,10 @@ describe('HTML host cursor reporter', () => {
     Object.defineProperty(event, 'pointerType', { value: pointerType })
     target.dispatchEvent(event)
   }
-  const fire = (type: string, pointerType = 'mouse') => {
+  const fire = (type: string, pointerType = 'mouse', pointerId = 1) => {
     const event = new Event(type)
     Object.defineProperty(event, 'pointerType', { value: pointerType })
+    Object.defineProperty(event, 'pointerId', { value: pointerId })
     target.dispatchEvent(event)
   }
   const frame = () => jest.advanceTimersByTime(16)
@@ -165,11 +166,30 @@ describe('HTML host cursor reporter', () => {
     const reporter = setupAcExHtmlHostCursor({ target, resolve, emit })
     reporter.setEnabled(true)
     move(1, 1)
-    reporter.dispose()
     frame()
+    reporter.dispose()
+    expect(emit).toHaveBeenLastCalledWith(null)
     move(2, 2)
     frame()
-    expect(emit).not.toHaveBeenCalled()
+    reporter.setEnabled(true)
+    move(3, 3)
+    frame()
+    expect(emit).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps tracking during pointer capture after leave', () => {
+    setupAcExHtmlHostCursor({ target, resolve, emit }).setEnabled(true)
+    move(1, 1)
+    frame()
+    Object.defineProperty(target, 'hasPointerCapture', {
+      configurable: true,
+      value: jest.fn(() => true)
+    })
+    fire('pointerleave')
+    expect(emit).toHaveBeenCalledTimes(1)
+    move(4, 4)
+    frame()
+    expect(emit).toHaveBeenLastCalledWith({ x: 8, y: 8, z: 0 })
   })
 })
 

@@ -37,6 +37,7 @@ export function setupAcExHtmlHostCursor(
   options: AcExHtmlHostCursorOptions
 ): AcExHtmlHostCursorController {
   const { target, resolve, emit } = options
+  let disposed = false
   let enabled = false
   let lastSent: AcExHtmlHostCursor = null
   let client: { x: number; y: number } | null = null
@@ -66,14 +67,27 @@ export function setupAcExHtmlHostCursor(
   }
   const onLeave = (event: PointerEvent) => {
     if (event.pointerType === 'touch') return
+    // OrbitControls / pan keeps capture while the pointer leaves the canvas;
+    // pointermove still arrives and resolve() reports null when off-rect.
+    if (
+      typeof target.hasPointerCapture === 'function' &&
+      target.hasPointerCapture(event.pointerId)
+    ) {
+      return
+    }
     client = null
     cancelFrame()
     send(null)
   }
+  const detach = () => {
+    target.removeEventListener('pointermove', onMove)
+    target.removeEventListener('pointerleave', onLeave)
+    target.removeEventListener('pointercancel', onLeave)
+  }
 
   return {
     setEnabled: next => {
-      if (next === enabled) return
+      if (disposed || next === enabled) return
       enabled = next
       if (next) {
         lastSent = null
@@ -83,9 +97,7 @@ export function setupAcExHtmlHostCursor(
         target.addEventListener('pointercancel', onLeave)
         return
       }
-      target.removeEventListener('pointermove', onMove)
-      target.removeEventListener('pointerleave', onLeave)
-      target.removeEventListener('pointercancel', onLeave)
+      detach()
       client = null
       cancelFrame()
       send(null)
@@ -94,11 +106,13 @@ export function setupAcExHtmlHostCursor(
       if (enabled && client) schedule()
     },
     dispose: () => {
+      if (disposed) return
+      disposed = true
       enabled = false
-      target.removeEventListener('pointermove', onMove)
-      target.removeEventListener('pointerleave', onLeave)
-      target.removeEventListener('pointercancel', onLeave)
+      detach()
+      client = null
       cancelFrame()
+      send(null)
     }
   }
 }
@@ -160,6 +174,7 @@ export function acexHtmlIntersectCameraRayWithPlane(
   ndcX: number,
   ndcY: number
 ): { x: number; y: number } | null {
+  camera.updateMatrixWorld(true)
   const direction = camera.getWorldDirection(new THREE.Vector3())
   if (Math.abs(direction.z) < 1e-6) return null
   const origin = new THREE.Vector3(ndcX, ndcY, 0).unproject(camera)
