@@ -154,17 +154,28 @@ describe('HTML host bridge', () => {
     expect(execute).toHaveBeenCalledWith(operation)
   })
 
+  it('accepts partial host mouse-binding updates', async () => {
+    const operation = {
+      type: 'set-mouse-bindings',
+      bindings: { '2d': { pan: 'left' } }
+    }
+    send(command(operation))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(execute).toHaveBeenCalledWith(operation)
+  })
+
   it.each([
     {
-      '2d': { select: 'left', pan: 'left', confirm: 'right' },
+      '2d': { select: 'invalid', pan: 'left', confirm: 'right' },
       '3d': { select: 'left', pan: 'middle', confirm: 'right', orbit: 'right' }
     },
     {
       '2d': { select: 'left', pan: 'middle', confirm: 'right' },
       '3d': { select: 'left', pan: 'middle', confirm: 'right', orbit: 'other' }
     },
-    { '2d': { select: 'left', pan: 'middle', confirm: 'right' } }
-  ])('rejects invalid or incomplete host mouse bindings %#', async bindings => {
+    { '2d': { zoom: null } },
+    { '2d': { pan: 'left', extra: true } }
+  ])('rejects invalid host mouse bindings %#', async bindings => {
     send(command({ type: 'set-mouse-bindings', bindings }))
     await new Promise(resolve => setTimeout(resolve, 0))
     expect(execute).not.toHaveBeenCalled()
@@ -204,6 +215,32 @@ describe('HTML host bridge', () => {
       type: 'set-mouse-bindings',
       bindings
     })
+  })
+
+  it('merges partial updates with the current bindings before validating', () => {
+    const current = {
+      '2d': { select: 'right', pan: 'middle', confirm: 'left' },
+      '3d': {
+        select: 'right',
+        pan: 'middle',
+        confirm: 'middle',
+        orbit: 'left'
+      }
+    } as const
+    expect(
+      acexHtmlResolveHostMouseBindings({ '2d': { confirm: 'left' } }, current)
+    ).toEqual({
+      '2d': { select: 'right', pan: 'middle', confirm: 'left' },
+      '3d': {
+        select: 'right',
+        pan: 'middle',
+        confirm: 'middle',
+        orbit: 'left'
+      }
+    })
+    expect(
+      acexHtmlResolveHostMouseBindings({ '2d': { select: 'middle' } }, current)
+    ).toBeUndefined()
   })
 
   it('rejects a drag-zoom button this viewer cannot apply', async () => {

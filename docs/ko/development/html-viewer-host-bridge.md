@@ -291,7 +291,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'polar-panel', open }`                           | 극좌표 각도 패널                                                                                                                                                            |
 | `{ type: 'set-polar', angle }`                            | 극좌표 증분 목록의 `number`, 또는 `null`로 지우기                                                                                                                           |
 | `{ type: 'mouse-settings' }` | iframe 안의 마우스 버튼 대화상자를 연다 → `awaiting-user`. 이미 열려 있을 때 다시 열면 `busy` |
-| `{ type: 'set-mouse-bindings', bindings, persist? }` | 2D/3D 버튼 할당을 즉시 바꿉니다. `persist: true`일 때만 이후 세션에 저장합니다(기본값 `false`). `zoom: null` 또는 `zoom` 생략은 끌기 확대 버튼 없음입니다. 이 뷰어에는 끌기 확대 제스처가 없으므로 확대에 버튼을 지정하면 `invalid-command`입니다. 마우스 설정 대화상자가 열려 있으면 `busy` |
+| `{ type: 'set-mouse-bindings', bindings, persist? }` | 일부 2D/3D 버튼 할당을 현재 설정과 병합하며, 생략한 동작은 그대로 둡니다. 병합된 전체 할당은 `persist: true`일 때만 이후 세션에 저장됩니다(기본값 `false`). `zoom: null` 또는 `zoom` 생략은 끌기 확대 버튼 없음입니다. 이 뷰어에는 끌기 확대 제스처가 없으므로 확대에 버튼을 지정하면 `invalid-command`입니다. 마우스 설정 대화상자가 열려 있으면 `busy` |
 | `{ type: 'set-cursor-reporting', enabled }`               | `cursor` 메시지 구독 시작 / 중지(기본값은 꺼짐)                                                                                                                             |
 | `{ type: 'set-camera-reporting', enabled }`               | `camera` 메시지 구독 시작 / 중지(기본값은 꺼짐)                                                                                                                             |
 

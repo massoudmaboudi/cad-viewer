@@ -47,6 +47,12 @@ export interface AcExHtmlHostMouseBindings {
   }
 }
 
+/** Partial button assignments merged with the viewer's current settings. */
+export interface AcExHtmlHostMouseBindingsUpdate {
+  '2d'?: Partial<AcExHtmlHostMouseBindings['2d']>
+  '3d'?: Partial<AcExHtmlHostMouseBindings['3d']>
+}
+
 /** Independently controllable HTML viewer chrome. */
 export type AcExHtmlHostChrome =
   | 'main-toolbar'
@@ -102,7 +108,7 @@ export type AcExHtmlHostCommand =
   | { type: 'mouse-settings' }
   | {
       type: 'set-mouse-bindings'
-      bindings: AcExHtmlHostMouseBindings
+      bindings: AcExHtmlHostMouseBindingsUpdate
       /** Persist for future HTML viewer sessions; defaults to false. */
       persist?: boolean
     }

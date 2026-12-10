@@ -291,7 +291,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'polar-panel', open }`                           | 極座標角度パネル                                                                                                                                                                             |
 | `{ type: 'set-polar', angle }`                            | 極座標増分リストの `number`、またはクリアするには `null`                                                                                                                                     |
 | `{ type: 'mouse-settings' }` | iframe 内のマウスボタン設定ダイアログを開く → `awaiting-user`。既に開いているときの再オープンは `busy` |
-| `{ type: 'set-mouse-bindings', bindings, persist? }` | 2D/3D のボタン割り当てを直ちに置き換える。`persist: true` のときだけ後続セッションへ保存（既定は `false`）。`zoom: null` または `zoom` の省略はドラッグズームなし。このビューアにドラッグズーム操作はないため、ズームへボタンを割り当てると `invalid-command`。マウス設定ダイアログが開いている間は `busy` |
+| `{ type: 'set-mouse-bindings', bindings, persist? }` | 2D/3D のボタン割り当てを現在の設定にマージし、省略した操作は変更しません。`persist: true` のときだけ結果の全割り当てを後続セッションへ保存（既定は `false`）。`zoom: null` または `zoom` の省略はドラッグズームなし。このビューアにドラッグズーム操作はないため、ズームへボタンを割り当てると `invalid-command`。マウス設定ダイアログが開いている間は `busy` |
 | `{ type: 'set-cursor-reporting', enabled }`               | `cursor` メッセージの購読を開始 / 停止（既定はオフ）                                                                                                                                         |
 | `{ type: 'set-camera-reporting', enabled }`               | `camera` メッセージの購読を開始 / 停止（既定はオフ）                                                                                                                                         |
 

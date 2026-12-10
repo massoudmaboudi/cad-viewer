@@ -8,6 +8,7 @@ import {
   type AcExHtmlHostCursor,
   type AcExHtmlHostErrorCode,
   type AcExHtmlHostLifecycleState,
+  type AcExHtmlHostMouseBindingsUpdate,
   type AcExHtmlHostResponse,
   type AcExHtmlHostState,
   acexHtmlNormalizeHostBridgeConfig
@@ -146,28 +147,17 @@ function isFiniteNumber(value: unknown): value is number {
  * @returns Resolved 2D/3D bindings, or undefined when the payload is invalid.
  */
 export function acexHtmlResolveHostMouseBindings(
-  value: unknown
+  value: unknown,
+  current: AcApMouseBindings = acapResolveMouseBindings({})
 ): AcApMouseBindings | undefined {
-  if (!isRecord(value)) return undefined
-  if (Object.keys(value).some(key => key !== '2d' && key !== '3d')) {
-    return undefined
-  }
-  const normalized: Record<string, unknown> = {}
-  for (const mode of ['2d', '3d'] as const) {
-    const bindings = value[mode]
-    if (!isRecord(bindings)) return undefined
-    const actions =
-      mode === '2d'
-        ? (['select', 'pan', 'confirm'] as const)
-        : (['select', 'pan', 'confirm', 'orbit'] as const)
-    if (actions.some(action => bindings[action] === undefined)) return undefined
-    if ('zoom' in bindings && bindings.zoom !== null) return undefined
-    const rest: Record<string, unknown> = {}
-    for (const action of actions) rest[action] = bindings[action]
-    normalized[mode] = rest
+  const update = acexHtmlNormalizeHostMouseBindingsUpdate(value)
+  if (!update) return undefined
+  const merged = {
+    '2d': { ...current['2d'], ...update['2d'] },
+    '3d': { ...current['3d'], ...update['3d'] }
   }
   try {
-    return acapResolveMouseBindings(normalized)
+    return acapResolveMouseBindings(merged)
   } catch (error) {
     if (error instanceof AcApMouseBindingError) return undefined
     throw error
@@ -182,6 +172,61 @@ function isCameraPoint(value: unknown): boolean {
     isFiniteNumber(value.y) &&
     isFiniteNumber(value.z)
   )
+}
+
+function isHostMouseButton(
+  value: unknown
+): value is 'left' | 'middle' | 'right' {
+  return value === 'left' || value === 'middle' || value === 'right'
+}
+
+function acexHtmlNormalizeHostMouseBindingsUpdate(
+  value: unknown
+): AcExHtmlHostMouseBindingsUpdate | undefined {
+  if (!isRecord(value)) return undefined
+  const keys = Object.keys(value)
+  if (keys.length === 0 || keys.some(key => key !== '2d' && key !== '3d')) {
+    return undefined
+  }
+  const normalized: AcExHtmlHostMouseBindingsUpdate = {}
+  let hasAction = false
+  for (const mode of ['2d', '3d'] as const) {
+    const bindings = value[mode]
+    if (bindings === undefined) continue
+    if (!isRecord(bindings)) return undefined
+    const actions: readonly string[] =
+      mode === '2d'
+        ? ['select', 'pan', 'confirm']
+        : ['select', 'pan', 'confirm', 'orbit']
+    if (
+      Object.keys(bindings).some(
+        key => !actions.includes(key) && key !== 'zoom'
+      )
+    ) {
+      return undefined
+    }
+    if ('zoom' in bindings && bindings.zoom !== null) return undefined
+    if (mode === '2d') {
+      const partial: NonNullable<AcExHtmlHostMouseBindingsUpdate['2d']> = {}
+      for (const action of ['select', 'pan', 'confirm'] as const) {
+        if (!Object.prototype.hasOwnProperty.call(bindings, action)) continue
+        if (!isHostMouseButton(bindings[action])) return undefined
+        partial[action] = bindings[action]
+        hasAction = true
+      }
+      if (Object.keys(partial).length > 0) normalized['2d'] = partial
+    } else {
+      const partial: NonNullable<AcExHtmlHostMouseBindingsUpdate['3d']> = {}
+      for (const action of ['select', 'pan', 'confirm', 'orbit'] as const) {
+        if (!Object.prototype.hasOwnProperty.call(bindings, action)) continue
+        if (!isHostMouseButton(bindings[action])) return undefined
+        partial[action] = bindings[action]
+        hasAction = true
+      }
+      if (Object.keys(partial).length > 0) normalized['3d'] = partial
+    }
+  }
+  return hasAction ? normalized : undefined
 }
 
 function isCommand(value: unknown): value is AcExHtmlHostCommand {
@@ -207,7 +252,7 @@ function isCommand(value: unknown): value is AcExHtmlHostCommand {
     case 'set-mouse-bindings':
       return (
         (value.persist === undefined || typeof value.persist === 'boolean') &&
-        acexHtmlResolveHostMouseBindings(value.bindings) !== undefined
+        acexHtmlNormalizeHostMouseBindingsUpdate(value.bindings) !== undefined
       )
     case 'set-orbit':
       return typeof value.enabled === 'boolean'

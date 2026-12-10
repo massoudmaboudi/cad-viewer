@@ -4195,7 +4195,10 @@ async function startViewer(host: AcExHtmlHostContext | null): Promise<void> {
           )
         }
         {
-          const bindings = acexHtmlResolveHostMouseBindings(command.bindings)
+          const bindings = acexHtmlResolveHostMouseBindings(
+            command.bindings,
+            mouseBindings
+          )
           if (!bindings) {
             throw new AcExHtmlHostBridgeError(
               'invalid-command',
