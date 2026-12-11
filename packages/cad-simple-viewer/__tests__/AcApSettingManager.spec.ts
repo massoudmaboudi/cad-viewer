@@ -1,8 +1,8 @@
+import { acapResolveMouseBindings } from '../src/app/AcApMouseBindings'
 import {
   AcApSettingManager,
   migrateStoredSettings
 } from '../src/app/AcApSettingManager'
-import { acapResolveMouseBindings } from '../src/app/AcApMouseBindings'
 
 function installLocalStorageMock() {
   const store = new Map<string, string>()

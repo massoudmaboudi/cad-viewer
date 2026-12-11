@@ -297,7 +297,9 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
     if (options.defaults != null) {
       const defaults = { ...options.defaults }
       if (defaults.mouseBindings !== undefined) {
-        defaults.mouseBindings = acapResolveMouseBindings(defaults.mouseBindings)
+        defaults.mouseBindings = acapResolveMouseBindings(
+          defaults.mouseBindings
+        )
       }
       if (defaults.touchNavigation3d !== undefined) {
         defaults.touchNavigation3d = acapResolveTouchNavigation3d(
@@ -376,10 +378,15 @@ export class AcApSettingManager<T extends AcApSettings = AcApSettings> {
     let didMigrate = migration.migrated
     if (migrated.mouseBindings !== undefined) {
       try {
-        migrated.mouseBindings = acapResolveMouseBindings(migrated.mouseBindings)
+        migrated.mouseBindings = acapResolveMouseBindings(
+          migrated.mouseBindings
+        )
       } catch (error) {
         if (!(error instanceof AcApMouseBindingError)) throw error
-        log.warn('Invalid saved mouse bindings; using the configured defaults', error)
+        log.warn(
+          'Invalid saved mouse bindings; using the configured defaults',
+          error
+        )
         delete migrated.mouseBindings
         didMigrate = true
       }
