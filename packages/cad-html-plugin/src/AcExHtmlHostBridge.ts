@@ -16,8 +16,8 @@ import {
 
 import {
   AcApMouseBindingError,
-  acapResolveMouseBindings,
-  type AcApMouseBindings
+  type AcApMouseBindings,
+  acapResolveMouseBindings
 } from './AcExHtmlSimpleViewerUi.js'
 
 const MAX_HOST_PAN_CSS_PIXELS = 1_000_000
