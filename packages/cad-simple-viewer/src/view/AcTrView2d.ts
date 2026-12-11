@@ -6302,17 +6302,15 @@ export class AcTrView2d extends AcEdBaseView {
             if (clipped) {
               childBoxes = clipped.boxes
               if (clipped.aggregate) {
-                textSpatial.aggregateSpatialBbox =
-                  spatial.aggregateSpatialBbox.clone().union(clipped.aggregate)
+                textSpatial.aggregateSpatialBbox = spatial.aggregateSpatialBbox
+                  .clone()
+                  .union(clipped.aggregate)
               }
             }
           }
           if (childBoxes.length > 0) {
             textSpatial.groupChildBoxes = childBoxes
-            if (
-              !spatial.spatialClip ||
-              spatial.spatialClip.inverted
-            ) {
+            if (!spatial.spatialClip || spatial.spatialClip.inverted) {
               textSpatial.aggregateSpatialBbox = spatial.aggregateSpatialBbox
                 .clone()
                 .union(unionGroupWcsChildBoxes(group))

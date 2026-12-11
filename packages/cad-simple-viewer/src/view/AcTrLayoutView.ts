@@ -208,11 +208,7 @@ export class AcTrLayoutView extends AcTrBaseView {
       acapMatchesMouseSelection(bindings, mode, event)
     ) {
       const swapped = event.ctrlKey || event.metaKey || event.shiftKey
-      action = swapped
-        ? this._freeOrbitEnabled
-          ? 'orbit'
-          : undefined
-        : 'pan'
+      action = swapped ? (this._freeOrbitEnabled ? 'orbit' : undefined) : 'pan'
     }
 
     const controls = this._cameraControls
