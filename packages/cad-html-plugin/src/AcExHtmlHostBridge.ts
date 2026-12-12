@@ -234,6 +234,7 @@ function isCommand(value: unknown): value is AcExHtmlHostCommand {
   switch (value.type) {
     case 'get-state':
     case 'cancel':
+    case 'mouse-settings':
     case 'measure-clear':
     case 'measure-import':
     case 'measure-export':
