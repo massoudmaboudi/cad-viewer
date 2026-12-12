@@ -49,7 +49,6 @@ function state(): AcExHtmlHostState {
     history: { canUndo: false, canRedo: false, canErase: false },
     settings: {
       touchNavigation3d: { oneFinger: 'rotate', twoFinger: 'dolly-pan' },
-      touchNavigation3d: { oneFinger: 'rotate', twoFinger: 'dolly-pan' },
       theme: 'dark',
       locale: 'en',
       simulatedMouse: true,
