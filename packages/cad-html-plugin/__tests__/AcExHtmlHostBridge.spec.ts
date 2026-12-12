@@ -43,6 +43,7 @@ function state(): AcExHtmlHostState {
     history: { canUndo: false, canRedo: false, canErase: false },
     settings: {
       touchNavigation3d: { oneFinger: 'rotate', twoFinger: 'dolly-pan' },
+      touchNavigation3d: { oneFinger: 'rotate', twoFinger: 'dolly-pan' },
       theme: 'dark',
       locale: 'en',
       simulatedMouse: true,
@@ -279,37 +280,6 @@ describe('HTML host bridge', () => {
       }
     })
 
-    it('accepts supported 3D touch mappings and rejects invalid gestures', async () => {
-      send(
-        command({
-          type: 'set-touch-navigation-3d',
-          oneFinger: 'swipe',
-          twoFinger: 'dolly-pan'
-        })
-      )
-      expect(execute).not.toHaveBeenCalled()
-      expect(post).toHaveBeenCalledWith(
-        expect.objectContaining({
-          type: 'result',
-          ok: false,
-          error: expect.objectContaining({ code: 'invalid-command' })
-        }),
-        'https://trusted.example'
-      )
-      post.mockClear()
-      const valid = {
-        type: 'set-touch-navigation-3d',
-        oneFinger: 'pan',
-        twoFinger: 'dolly-rotate'
-      }
-      send(command(valid))
-      await new Promise(resolve => setTimeout(resolve, 0))
-      expect(execute).toHaveBeenCalledWith(valid)
-      expect(post).toHaveBeenCalledWith(
-        expect.objectContaining({ type: 'result', ok: true }),
-        'https://trusted.example'
-      )
-    })
     const orbitCamera = {
       type: 'set-camera',
       position: { x: 12, y: -24, z: 36 },
@@ -330,6 +300,38 @@ describe('HTML host bridge', () => {
         Reflect.deleteProperty(child, 'requestAnimationFrame')
       }
     }
+  })
+
+  it('accepts supported 3D touch mappings and rejects invalid gestures', async () => {
+    send(
+      command({
+        type: 'set-touch-navigation-3d',
+        oneFinger: 'swipe',
+        twoFinger: 'dolly-pan'
+      })
+    )
+    expect(execute).not.toHaveBeenCalled()
+    expect(post).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'result',
+        ok: false,
+        error: expect.objectContaining({ code: 'invalid-command' })
+      }),
+      'https://trusted.example'
+    )
+    post.mockClear()
+    const valid = {
+      type: 'set-touch-navigation-3d',
+      oneFinger: 'pan',
+      twoFinger: 'dolly-rotate'
+    }
+    send(command(valid))
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(execute).toHaveBeenCalledWith(valid)
+    expect(post).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'result', ok: true }),
+      'https://trusted.example'
+    )
   })
 
   it('flushes pending set-camera when 2D and orbit shapes mix in one frame', async () => {
