@@ -16,15 +16,6 @@ title: '릴리스별 업그레이드 변경 기록'
 캔버스 배경 재매핑은 ACI-7 / 전경 배치만 뒤집습니다(구형 ACEX에서는 회색조 전용 정점색 버퍼). 트루컬러 셰이드 메시는 절대 RGB를 유지하므로 색상 휠의 어두운 가장자리가 흰 고리로 바뀌지 않으며, 오프라인 배경 전환 시에도 캔버스를 지우고 전경 선/문자를 재매핑합니다. 팩된 `color` 속성이 없는 정점색 재질의 SHX / MText 글리프 배치는 흰 틴트 대신 밝은 용지에서 검은 전경 잉크로 내보내져, 검은 캔버스 재매핑 후에도 글자가 남습니다. 선/메시 배치는 `isForeground` / `F_LINE_FOREGROUND` / `F_MESH_FOREGROUND`를 가질 수 있습니다.
 :::
 
-## 1.8.8: HTML 호스트 3D 궤도 카메라 제어
-
-::: info HTML 호스트 3D 궤도 카메라 제어
-호스트 브리지에 `{ position, target, zoom }` 형식의 궤도 모드 `set-camera`가
-추가되며, 궤도 카메라 보고에는 16개 요소의 열 우선 `worldToClip` 뷰-프로젝션
-행렬이 포함됩니다. 브리지 버전 1의 호환 확장입니다. `pan`과 `fit-bounds`는
-계속 2D 전용입니다. [HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#camera-reporting)를 참조하세요.
-:::
-
 ::: info HTML 호스트 마우스 버튼
 HTML 호스트 브리지에 `mouse-settings`와 `set-mouse-bindings`가 추가되고
 `AcExHtmlHostState.settings`에 `mouseBindings`가 들어갑니다. 부분 업데이트는
@@ -35,6 +26,15 @@ HTML 호스트 브리지에 `mouse-settings`와 `set-mouse-bindings`가 추가�
 `mouse-settings`는 `awaiting-user`를 반환하고, 대화상자가 열린 동안 다시 열거나
 `set-mouse-bindings`를 호출하면 `busy`입니다. 자세한 내용은
 [HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#4-명령-카탈로그)를 참조하세요.
+:::
+
+## 1.8.8: HTML 호스트 3D 궤도 카메라 제어
+
+::: info HTML 호스트 3D 궤도 카메라 제어
+호스트 브리지에 `{ position, target, zoom }` 형식의 궤도 모드 `set-camera`가
+추가되며, 궤도 카메라 보고에는 16개 요소의 열 우선 `worldToClip` 뷰-프로젝션
+행렬이 포함됩니다. 브리지 버전 1의 호환 확장입니다. `pan`과 `fit-bounds`는
+계속 2D 전용입니다. [HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#camera-reporting)를 참조하세요.
 :::
 
 ## 1.8.7: HTML 호스트 2D 카메라 제어

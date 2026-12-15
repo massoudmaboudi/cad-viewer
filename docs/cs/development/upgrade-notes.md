@@ -16,16 +16,6 @@ Tato stránka zaznamenává změny veřejného API a modulů pro `@mlightcad/cad
 Přemapování pozadí plátna převrací pouze dávky ACI-7 / popředí (u starších ACEX jen buffery s výhradně šedotónovými barvami vertexů). True-color stínovací meshe si ponechají absolutní RGB, takže tmavé okraje barevného kola se nestanou bílými kruhy a offline přepínač pozadí stále vymaže plátno a přemapuje popředí čáry/text. Dávky glyfů SHX / MText s materiálem vertexových barev bez zabaleného atributu `color` se exportují jako černý popředí inkoust na světlém papíru místo bílého odstínu, takže text zůstane po přemapování na černé plátno. Dávky linií/meshů mohou nést `isForeground` / `F_LINE_FOREGROUND` / `F_MESH_FOREGROUND`.
 :::
 
-## 1.8.8: Ovládání 3D orbitové kamery HTML hostitele
-
-::: info Ovládání 3D orbitové kamery HTML hostitele
-Hostitelský most přidává orbitovou variantu příkazu `set-camera` s hodnotami
-`{ position, target, zoom }` a do orbitových hlášení kamery přidává 16prvkovou
-sloupcově uspořádanou matici view-projection `worldToClip`. Jde o zpětně
-kompatibilní rozšíření verze mostu 1. `pan` a `fit-bounds` zůstávají pouze pro 2D.
-Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#camera-reporting).
-:::
-
 ::: info Tlačítka myši hostitele HTML
 Hostitelský most HTML přidává `mouse-settings` a `set-mouse-bindings` a do
 `AcExHtmlHostState.settings` pole `mouseBindings`. Částečné aktualizace se
@@ -36,6 +26,16 @@ tažením. Tento prohlížeč gesto přiblížení tažením nemá, takže tlač
 odmítne s `invalid-command`. `mouse-settings` vrací `awaiting-user`; opětovné
 otevření nebo `set-mouse-bindings`, dokud je dialog otevřený, vrací `busy`.
 Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#4-katalog-příkazů).
+:::
+
+## 1.8.8: Ovládání 3D orbitové kamery HTML hostitele
+
+::: info Ovládání 3D orbitové kamery HTML hostitele
+Hostitelský most přidává orbitovou variantu příkazu `set-camera` s hodnotami
+`{ position, target, zoom }` a do orbitových hlášení kamery přidává 16prvkovou
+sloupcově uspořádanou matici view-projection `worldToClip`. Jde o zpětně
+kompatibilní rozšíření verze mostu 1. `pan` a `fit-bounds` zůstávají pouze pro 2D.
+Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#camera-reporting).
 :::
 
 ## 1.8.7: Ovládání 2D kamery HTML hostitele

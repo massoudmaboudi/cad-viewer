@@ -303,6 +303,16 @@
       next.settings?.simulatedMouse
     )
 
+    const mouse = next.settings?.mouseBindings
+    const mouseReadout = document.getElementById('mouse-bindings-readout')
+    if (mouse?.['2d'] && mouse?.['3d']) {
+      const d2 = mouse['2d']
+      const d3 = mouse['3d']
+      mouseReadout.textContent = `2d select=${d2.select} pan=${d2.pan} confirm=${d2.confirm} · 3d select=${d3.select} pan=${d3.pan} confirm=${d3.confirm} orbit=${d3.orbit}`
+    } else {
+      mouseReadout.textContent = '—'
+    }
+
     const polarOn = Boolean(next.settings?.polar)
     const ang = next.settings?.polarAngle
     polarReadout.textContent = polarOn
@@ -662,6 +672,22 @@
     if (syncing) return
     sendCommand({ type: 'set-simulated-mouse', enabled: e.target.checked })
   })
+
+  document.getElementById('mouse-settings-open').addEventListener('click', () => {
+    sendCommand({ type: 'mouse-settings' })
+  })
+  document
+    .getElementById('mouse-bindings-left-pan')
+    .addEventListener('click', () => {
+      const persist = document.getElementById('mouse-bindings-persist').checked
+      sendCommand({
+        type: 'set-mouse-bindings',
+        bindings: {
+          '2d': { select: 'right', pan: 'left', confirm: 'middle' }
+        },
+        persist
+      })
+    })
 
   document.getElementById('polar-panel-open').addEventListener('click', () => {
     sendCommand({ type: 'polar-panel', open: true })

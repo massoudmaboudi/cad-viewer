@@ -23,6 +23,11 @@ export function acexHtmlReadMouseBindings(
       : acapResolveMouseBindings(JSON.parse(stored))
   } catch (error) {
     onError(error)
+    try {
+      localStorage.removeItem(STORAGE_KEY)
+    } catch {
+      // Ignore SecurityError / quota failures while clearing a corrupt value.
+    }
     return acapDefaultMouseBindings()
   }
 }

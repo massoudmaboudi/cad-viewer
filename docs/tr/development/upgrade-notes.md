@@ -16,16 +16,6 @@ Bu sayfa `@mlightcad/cad-simple-viewer`, `@mlightcad/cad-editor` ve ilgili paket
 Tuval arka planı yeniden eşlemesi yalnızca ACI-7 / ön plan yığınlarını çevirir (eski ACEX dosyalarında yalnızca gri tonlamalı köşe rengi tamponları). True-color gölge mesh’leri mutlak RGB’yi korur; böylece renk çarkının koyu kenarları beyaz halkaya dönüşmez ve çevrimdışı arka plan geçişi yine tuvali temizleyip ön plan çizgi/metnini yeniden eşler. Paketlenmiş `color` özniteliği olmayan köşe rengi malzemeli SHX / MText glif yığınları beyaz ton yerine açık kâğıtta siyah ön plan mürekkebi olarak dışa aktarılır; siyah tuval yeniden eşlemesinden sonra metin kalır. Çizgi/mesh yığınları `isForeground` / `F_LINE_FOREGROUND` / `F_MESH_FOREGROUND` taşıyabilir.
 :::
 
-## 1.8.8: HTML ana bilgisayar 3B yörünge kamera denetimi
-
-::: info HTML ana bilgisayar 3B yörünge kamera denetimi
-Ana bilgisayar köprüsüne yörünge modunda `{ position, target, zoom }` kullanan
-`set-camera` eklenir ve yörünge kamera raporlarına 16 elemanlı sütun öncelikli
-`worldToClip` görünüm-projeksiyon matrisi dahil edilir. Bu, köprü sürüm 1 ile
-uyumlu eklemedir. `pan` ve `fit-bounds` 2B ile sınırlı kalır.
-[HTML görüntüleyici ana bilgisayar köprüsü](./html-viewer-host-bridge#camera-reporting) bölümüne bakın.
-:::
-
 ::: info HTML ana bilgisayar fare düğmeleri
 HTML ana bilgisayar köprüsüne `mouse-settings` ve `set-mouse-bindings` eklenir;
 `AcExHtmlHostState.settings` içinde `mouseBindings` bulunur. Kısmi güncellemeler
@@ -37,6 +27,16 @@ yakınlaştırmaya düğme atamak `invalid-command` ile reddedilir. `mouse-setti
 `awaiting-user` döndürür; iletişim kutusu açıkken yeniden açmak veya
 `set-mouse-bindings` çağırmak `busy` döndürür. Ayrıntılar için
 [HTML görüntüleyici ana bilgisayar köprüsü](./html-viewer-host-bridge#4-komut-katalogu) bölümüne bakın.
+:::
+
+## 1.8.8: HTML ana bilgisayar 3B yörünge kamera denetimi
+
+::: info HTML ana bilgisayar 3B yörünge kamera denetimi
+Ana bilgisayar köprüsüne yörünge modunda `{ position, target, zoom }` kullanan
+`set-camera` eklenir ve yörünge kamera raporlarına 16 elemanlı sütun öncelikli
+`worldToClip` görünüm-projeksiyon matrisi dahil edilir. Bu, köprü sürüm 1 ile
+uyumlu eklemedir. `pan` ve `fit-bounds` 2B ile sınırlı kalır.
+[HTML görüntüleyici ana bilgisayar köprüsü](./html-viewer-host-bridge#camera-reporting) bölümüne bakın.
 :::
 
 ## 1.8.7: HTML ana bilgisayar 2B kamera denetimleri

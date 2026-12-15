@@ -16,16 +16,6 @@ title: 'リリース別アップグレード変更履歴'
 キャンバス背景の再マップは ACI-7 / 前景バッチだけを反転します（古い ACEX ではグレースケールのみの頂点色バッファ）。トゥルーカラーの陰影メッシュは絶対 RGB のままなので、色相ホイールの暗い縁が白いリングになりません。オフライン背景トグルでもキャンバスを消し、前景の線・文字は再マップされます。パック済み `color` 属性がない頂点色マテリアルの SHX / MText グリフバッチは、白いティントではなく明るいペーパー上の黒前景インキとして書き出され、黒キャンバス再マップ後も文字が残ります。線・メッシュバッチは `isForeground` / `F_LINE_FOREGROUND` / `F_MESH_FOREGROUND` を持てます。
 :::
 
-## 1.8.8: HTML ホスト 3D オービット カメラ操作
-
-::: info HTML ホスト 3D オービット カメラ操作
-ホストブリッジのオービット モードに `{ position, target, zoom }` を使う
-`set-camera` が追加され、オービット カメラ報告には 16 要素の列優先
-`worldToClip` ビュー・プロジェクション行列が含まれます。ブリッジ
-バージョン 1 の互換性を保つ追加機能です。`pan` と `fit-bounds` は引き続き
-2D 専用です。[HTML ビューアのホストブリッジ](./html-viewer-host-bridge#camera-reporting)を参照してください。
-:::
-
 ::: info HTML ホストのマウスボタン設定
 HTML ホストブリッジに `mouse-settings` と `set-mouse-bindings` が追加され、
 `AcExHtmlHostState.settings` に `mouseBindings` が入ります。部分更新はすぐに
@@ -36,6 +26,16 @@ HTML ホストブリッジに `mouse-settings` と `set-mouse-bindings` が追�
 `invalid-command` で拒否します。`mouse-settings` は `awaiting-user` を返し、
 ダイアログが開いている間の再オープンまたは `set-mouse-bindings` は `busy` です。
 [HTML ビューア ホストブリッジ](./html-viewer-host-bridge#4-コマンド一覧)を参照してください。
+:::
+
+## 1.8.8: HTML ホスト 3D オービット カメラ操作
+
+::: info HTML ホスト 3D オービット カメラ操作
+ホストブリッジのオービット モードに `{ position, target, zoom }` を使う
+`set-camera` が追加され、オービット カメラ報告には 16 要素の列優先
+`worldToClip` ビュー・プロジェクション行列が含まれます。ブリッジ
+バージョン 1 の互換性を保つ追加機能です。`pan` と `fit-bounds` は引き続き
+2D 専用です。[HTML ビューアのホストブリッジ](./html-viewer-host-bridge#camera-reporting)を参照してください。
 :::
 
 ## 1.8.7: HTML ホスト 2D カメラ操作

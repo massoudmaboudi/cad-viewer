@@ -16,15 +16,6 @@ title: '版本升级变更记录'
 画布背景重映射只翻转 ACI-7 / 前景批次（旧版 ACEX 则仅翻转灰度顶点色缓冲）。真彩色着色网格保持绝对 RGB，色轮暗边不会变成白环；离线查看器切换背景时仍会清屏并重映射前景线稿/文字。缺少打包 `color` 属性的 SHX / MText 字形批次在浅色图纸上按黑色前景墨色导出。线/网格批次可携带 `isForeground` / `F_LINE_FOREGROUND` / `F_MESH_FOREGROUND`。
 :::
 
-## 1.8.8：HTML 宿主 3D 轨道相机控制
-
-::: info HTML 宿主 3D 轨道相机控制
-宿主桥接新增轨道模式的 `set-camera`，参数为 `{ position, target, zoom }`，
-并在轨道相机报告中加入 16 个元素的列主序 `worldToClip` 视图投影矩阵。
-这是桥接版本 1 的兼容扩展；`pan` 和 `fit-bounds` 仍仅适用于 2D。参见
-[HTML 查看器宿主桥接](./html-viewer-host-bridge#相机报告)。
-:::
-
 ::: info HTML 宿主鼠标按键
 HTML 宿主桥新增 `mouse-settings` 与 `set-mouse-bindings`，并在
 `AcExHtmlHostState.settings` 中增加 `mouseBindings`。部分更新立即生效，
@@ -34,6 +25,15 @@ HTML 宿主桥新增 `mouse-settings` 与 `set-mouse-bindings`，并在
 `invalid-command` 拒绝。`mouse-settings` 返回 `awaiting-user`；对话框打开时
 再次打开或调用 `set-mouse-bindings` 会返回 `busy`。详见
 [HTML 查看器宿主桥接](./html-viewer-host-bridge#4-命令一览)。
+:::
+
+## 1.8.8：HTML 宿主 3D 轨道相机控制
+
+::: info HTML 宿主 3D 轨道相机控制
+宿主桥接新增轨道模式的 `set-camera`，参数为 `{ position, target, zoom }`，
+并在轨道相机报告中加入 16 个元素的列主序 `worldToClip` 视图投影矩阵。
+这是桥接版本 1 的兼容扩展；`pan` 和 `fit-bounds` 仍仅适用于 2D。参见
+[HTML 查看器宿主桥接](./html-viewer-host-bridge#相机报告)。
 :::
 
 ## 1.8.7：HTML 宿主 2D 相机控制

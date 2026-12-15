@@ -144,6 +144,7 @@ function isFiniteNumber(value: unknown): value is number {
  * unknown key as corrupt and fall back to defaults. A zoom button is rejected.
  *
  * @param value - Host `set-mouse-bindings` payload.
+ * @param current - Bindings merged under omitted actions; defaults apply when omitted.
  * @returns Resolved 2D/3D bindings, or undefined when the payload is invalid.
  */
 export function acexHtmlResolveHostMouseBindings(

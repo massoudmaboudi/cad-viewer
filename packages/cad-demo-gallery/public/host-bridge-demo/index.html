@@ -271,6 +271,20 @@
               <label class="toggle"><input type="checkbox" id="sim-mouse-toggle" /> Simulated mouse</label>
             </div>
             <div class="field">
+              <span class="field-label">Mouse bindings</span>
+              <div class="row wrap">
+                <button type="button" id="mouse-settings-open">Open dialog</button>
+                <button type="button" id="mouse-bindings-left-pan">
+                  2D left=pan
+                </button>
+              </div>
+              <label class="toggle"
+                ><input type="checkbox" id="mouse-bindings-persist" /> Persist
+                for later sessions</label
+              >
+              <p class="readout mono" id="mouse-bindings-readout">—</p>
+            </div>
+            <div class="field">
               <span class="field-label">Polar</span>
               <div class="row wrap">
                 <button type="button" id="polar-panel-open">Open panel</button>

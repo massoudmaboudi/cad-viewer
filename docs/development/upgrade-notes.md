@@ -30,15 +30,6 @@ a black-canvas remap. Line/mesh batches may carry `isForeground` /
 `F_LINE_FOREGROUND` / `F_MESH_FOREGROUND`.
 :::
 
-## 1.8.8: HTML host orbit camera control
-
-::: info HTML host orbit camera control
-The host bridge adds orbit-mode `set-camera` using `{ position, target, zoom }`
-and includes a 16-element column-major `worldToClip` view-projection matrix in
-orbit camera reports. The bridge remains version 1. See
-[HTML Viewer Host Bridge](./html-viewer-host-bridge#camera-reporting).
-:::
-
 ::: info HTML host mouse bindings
 The HTML host bridge adds `mouse-settings` and `set-mouse-bindings`, and
 `settings.mouseBindings` on `AcExHtmlHostState`. Partial updates apply
@@ -49,6 +40,15 @@ a drag-zoom button with `invalid-command` because it has no drag-to-zoom
 gesture. `mouse-settings` returns `awaiting-user`; reopening it or calling
 `set-mouse-bindings` while the dialog is open returns `busy`. See
 [HTML Viewer Host Bridge](./html-viewer-host-bridge#4-command-catalog).
+:::
+
+## 1.8.8: HTML host orbit camera control
+
+::: info HTML host orbit camera control
+The host bridge adds orbit-mode `set-camera` using `{ position, target, zoom }`
+and includes a 16-element column-major `worldToClip` view-projection matrix in
+orbit camera reports. The bridge remains version 1. See
+[HTML Viewer Host Bridge](./html-viewer-host-bridge#camera-reporting).
 :::
 
 ## 1.8.7: HTML host 2D camera controls
