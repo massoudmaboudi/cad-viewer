@@ -60,6 +60,51 @@
               </div>
               <p class="hint" id="orbit-hint">Unavailable in this export</p>
             </div>
+            <div class="field" id="touch-nav-field">
+              <span class="field-label">3D touch navigation</span>
+              <p class="readout mono" id="touch-nav-readout">—</p>
+              <span class="field-label">One finger</span>
+              <div class="seg" id="touch-one-finger">
+                <button
+                  type="button"
+                  data-touch-one="rotate"
+                  disabled
+                >
+                  Rotate
+                </button>
+                <button type="button" data-touch-one="pan" disabled>Pan</button>
+              </div>
+              <span class="field-label">Two finger</span>
+              <div class="seg" id="touch-two-finger">
+                <button
+                  type="button"
+                  data-touch-two="dolly-pan"
+                  disabled
+                >
+                  Dolly+pan
+                </button>
+                <button
+                  type="button"
+                  data-touch-two="dolly-rotate"
+                  disabled
+                >
+                  Dolly+rotate
+                </button>
+              </div>
+              <div class="row wrap">
+                <button type="button" id="touch-preset-default" disabled>
+                  3D viewer default
+                </button>
+                <button type="button" id="touch-preset-mobile" disabled>
+                  Mobile-like pan
+                </button>
+              </div>
+              <p class="hint" id="touch-nav-hint">
+                Requires orbit export. Enable orbit, then try one-finger drag.
+                Mobile-like uses pan + optional dolly-rotate (closer to AutoCAD
+                Mobile editing).
+              </p>
+            </div>
             <div class="field">
               <span class="field-label">Zoom</span>
               <div class="row wrap">

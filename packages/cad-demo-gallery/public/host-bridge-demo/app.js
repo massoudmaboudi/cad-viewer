@@ -25,6 +25,12 @@
   const polarReadout = document.getElementById('polar-readout')
   const polarAngle = document.getElementById('polar-angle')
   const orbitHint = document.getElementById('orbit-hint')
+  const touchNavReadout = document.getElementById('touch-nav-readout')
+  const touchNavHint = document.getElementById('touch-nav-hint')
+  const touchOneSeg = document.getElementById('touch-one-finger')
+  const touchTwoSeg = document.getElementById('touch-two-finger')
+  const touchPresetDefault = document.getElementById('touch-preset-default')
+  const touchPresetMobile = document.getElementById('touch-preset-mobile')
   const zoomStep = document.getElementById('zoom-step')
 
   const bridgeUrl = new URL(iframe.src, location.href)
@@ -257,6 +263,42 @@
       : 'Orbit unavailable in this export (2D / no 3D layout)'
     orbitOn.classList.toggle('active', Boolean(orbit?.active))
     orbitOff.classList.toggle('active', orbitOk && !orbit?.active)
+
+    const touch = next.settings?.touchNavigation3d
+    const touchOk = orbitOk
+    touchOneSeg
+      .querySelectorAll('button')
+      .forEach(btn => (btn.disabled = !touchOk))
+    touchTwoSeg
+      .querySelectorAll('button')
+      .forEach(btn => (btn.disabled = !touchOk))
+    touchPresetDefault.disabled = !touchOk
+    touchPresetMobile.disabled = !touchOk
+    if (!touchOk) {
+      touchNavHint.textContent =
+        '3D touch mapping needs an orbit-capable export (same as Orbit above).'
+      touchNavReadout.textContent = '—'
+    } else if (touch?.oneFinger && touch?.twoFinger) {
+      touchNavHint.textContent =
+        'Enable orbit, then try one-finger drag. Mobile-like = pan + dolly-rotate (closer to AutoCAD Mobile editing).'
+      touchNavReadout.textContent = `oneFinger=${touch.oneFinger} · twoFinger=${touch.twoFinger}`
+    } else {
+      touchNavHint.textContent =
+        'Enable orbit, then try one-finger drag. Mobile-like = pan + dolly-rotate (closer to AutoCAD Mobile editing).'
+      touchNavReadout.textContent = '—'
+    }
+    touchOneSeg.querySelectorAll('[data-touch-one]').forEach(btn => {
+      btn.classList.toggle(
+        'active',
+        touchOk && btn.getAttribute('data-touch-one') === touch?.oneFinger
+      )
+    })
+    touchTwoSeg.querySelectorAll('[data-touch-two]').forEach(btn => {
+      btn.classList.toggle(
+        'active',
+        touchOk && btn.getAttribute('data-touch-two') === touch?.twoFinger
+      )
+    })
 
     document.querySelectorAll('[data-chrome]').forEach(input => {
       const target = input.getAttribute('data-chrome')
@@ -519,6 +561,41 @@
   })
   document.getElementById('orbit-off').addEventListener('click', () => {
     sendCommand({ type: 'set-orbit', enabled: false })
+  })
+
+  function currentTouchNavigation3d() {
+    const touch = state?.settings?.touchNavigation3d
+    return {
+      oneFinger: touch?.oneFinger === 'pan' ? 'pan' : 'rotate',
+      twoFinger:
+        touch?.twoFinger === 'dolly-rotate' ? 'dolly-rotate' : 'dolly-pan'
+    }
+  }
+
+  function setTouchNavigation3d(partial) {
+    const next = { ...currentTouchNavigation3d(), ...partial }
+    sendCommand({
+      type: 'set-touch-navigation-3d',
+      oneFinger: next.oneFinger,
+      twoFinger: next.twoFinger
+    })
+  }
+
+  touchOneSeg.addEventListener('click', e => {
+    const btn = e.target.closest('[data-touch-one]')
+    if (!btn || btn.disabled) return
+    setTouchNavigation3d({ oneFinger: btn.getAttribute('data-touch-one') })
+  })
+  touchTwoSeg.addEventListener('click', e => {
+    const btn = e.target.closest('[data-touch-two]')
+    if (!btn || btn.disabled) return
+    setTouchNavigation3d({ twoFinger: btn.getAttribute('data-touch-two') })
+  })
+  touchPresetDefault.addEventListener('click', () => {
+    setTouchNavigation3d({ oneFinger: 'rotate', twoFinger: 'dolly-pan' })
+  })
+  touchPresetMobile.addEventListener('click', () => {
+    setTouchNavigation3d({ oneFinger: 'pan', twoFinger: 'dolly-rotate' })
   })
 
   document.getElementById('toolbar-toggle').addEventListener('click', () => {
