@@ -1,8 +1,7 @@
-import {
-  type AcApMouseBindingMode,
-  type AcApMouseBindings,
-  type AcApMouseButton,
-  acapResolveMouseNavigation
+import type {
+  AcApMouseBindingMode,
+  AcApMouseBindings,
+  AcApMouseButton
 } from '@mlightcad/cad-simple-viewer'
 import { MOUSE } from 'three'
 
@@ -11,6 +10,8 @@ const CONTROL_BUTTONS: Record<AcApMouseButton, 'LEFT' | 'MIDDLE' | 'RIGHT'> = {
   middle: 'MIDDLE',
   right: 'RIGHT'
 }
+
+const BUTTONS: AcApMouseButton[] = ['left', 'middle', 'right']
 
 /**
  * Maps the active CAD bindings to OrbitControls, allowing the pan tool to
@@ -49,10 +50,14 @@ export function acexHtmlMouseButtonsForPointer(
 ): Partial<Record<'LEFT' | 'MIDDLE' | 'RIGHT', MOUSE>> {
   const result = acexHtmlMouseButtons(bindings, mode, selectionPans)
   const active = bindings[mode]
+  const swapped = event.ctrlKey || event.metaKey || event.shiftKey
+  // Match acapResolveMouseNavigation: modifiers on a shared zoom/pan button
+  // mean temporary orbit, so restore PAN for OrbitControls' Shift-swap.
   if (
-    acapResolveMouseNavigation(bindings, mode, event) === 'orbit' &&
+    swapped &&
     active.zoom != null &&
-    active.zoom === active.pan
+    active.zoom === active.pan &&
+    BUTTONS[event.button] === active.pan
   ) {
     result[CONTROL_BUTTONS[active.pan]] = MOUSE.PAN
   }
