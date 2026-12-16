@@ -33,9 +33,22 @@
   const touchPresetMobile = document.getElementById('touch-preset-mobile')
   const zoomStep = document.getElementById('zoom-step')
 
-  const bridgeUrl = new URL(iframe.src, location.href)
-  bridgeUrl.search = ''
-  const viewerOrigin = bridgeUrl.origin
+  const DEFAULT_VIEWER = '../self-contained-html/canteen-bridge.html'
+  const viewerSourceSelect = document.getElementById('viewer-source')
+  const viewerUrlForm = document.getElementById('form-viewer-url')
+  const viewerUrlInput = document.getElementById('viewer-url')
+  const viewerFileInput = document.getElementById('viewer-file')
+  const viewerFileHint = document.getElementById('viewer-file-hint')
+  const viewerCurrentRow = document.getElementById('viewer-current-row')
+  const viewerSourceReadout = document.getElementById('viewer-source-readout')
+  const viewerDocTitle = document.getElementById('viewer-doc-title')
+  const viewerReload = document.getElementById('viewer-reload')
+  const viewerChooseFile = document.getElementById('viewer-choose-file')
+  const viewerParentOriginEl = document.getElementById('viewer-parent-origin')
+  let viewerSourceMode = 'default'
+
+  let bridgeUrl = new URL(DEFAULT_VIEWER, location.href)
+  let viewerOrigin = bridgeUrl.origin
   let serial = 0
   let ready = false
   let state = null
@@ -46,8 +59,20 @@
   /** HEAD probe: pending | ok | missing — iframe load alone is not enough. */
   let bridgeProbe = 'pending'
   let iframeLoaded = false
+  /** Last loaded viewer href (with host query), for Reload. */
+  let currentViewerHref = ''
+  /** Original local HTML text (srcdoc; not blob). Patched on each load. */
+  let localViewerHtml = null
+  let localViewerLabel = ''
+  /** True when the iframe is loaded via srcdoc (same-origin as this page). */
+  let usingSrcdoc = false
+  /** Hide in-iframe chrome once after a srcdoc connect (no ?toolbar=host). */
+  let pendingHideChrome = false
+  /** Bumps on each loadViewer so stale about:blank loads are ignored. */
+  let loadGeneration = 0
 
   document.body.classList.add('bridge-pending')
+  if (viewerParentOriginEl) viewerParentOriginEl.textContent = location.origin
 
   if (window.matchMedia('(max-width: 720px)').matches) {
     logDock.classList.add('collapsed')
@@ -58,9 +83,229 @@
     stripMsg.classList.toggle('is-error', Boolean(isError))
   }
 
+  function postTargetOrigin() {
+    return viewerOrigin
+  }
+
+  function acceptViewerMessageOrigin(origin) {
+    return origin === viewerOrigin
+  }
+
+  function withHostQuery(href) {
+    const url = new URL(href, location.href)
+    if (!url.searchParams.has('toolbar')) {
+      url.searchParams.set('toolbar', 'host')
+    }
+    if (!url.searchParams.has('demo')) {
+      url.searchParams.set('demo', '1')
+    }
+    return url.href
+  }
+
+  function displayViewerLabel(href) {
+    if (usingSrcdoc && localViewerLabel) {
+      return { short: localViewerLabel, full: localViewerLabel }
+    }
+    try {
+      const url = new URL(href, location.href)
+      if (url.origin === location.origin) {
+        const parts = url.pathname.split('/').filter(Boolean)
+        const short = parts[parts.length - 1] || url.pathname
+        return { short, full: `${url.pathname}${url.search}` }
+      }
+      return { short: url.href, full: url.href }
+    } catch {
+      return { short: href, full: href }
+    }
+  }
+
+  function setViewerDocTitle(label, full) {
+    const text = label && label !== '—' ? label : '—'
+    const tip = full && full !== '—' ? full : text
+    viewerDocTitle.textContent = text
+    viewerDocTitle.title = tip
+    if (viewerSourceReadout) {
+      viewerSourceReadout.textContent = text
+      viewerSourceReadout.title = tip
+    }
+    document.title =
+      text === '—'
+        ? 'HTML viewer host bridge'
+        : `HTML viewer host bridge — ${text}`
+  }
+
+  function syncViewerOriginFromHref(href) {
+    bridgeUrl = new URL(href, location.href)
+    viewerOrigin = bridgeUrl.origin
+  }
+
+  function resetBridgeSession() {
+    ready = false
+    state = null
+    syncing = false
+    streamLogCount = 0
+    helloRetriedForCommands = false
+    bridgeProbe = 'pending'
+    iframeLoaded = false
+    document.body.classList.add('bridge-pending')
+    document.body.classList.remove('bridge-ready')
+    missingEl.classList.remove('visible')
+    setLifecycle({ stage: 'waiting', gate: null, failure: null })
+    setStrip('Loading viewer…', false)
+  }
+
+  function clearLocalViewer() {
+    localViewerHtml = null
+    localViewerLabel = ''
+    usingSrcdoc = false
+    pendingHideChrome = false
+  }
+
+  /**
+   * Host bridge rejects opaque (blob:) iframes. srcdoc inherits this page's
+   * origin. Inject / rewrite #mlcad-host-bridge so parentOrigin matches.
+   */
+  function ensureHostBridgeConfig(html) {
+    const config = JSON.stringify({ parentOrigin: location.origin })
+    const tag = `<script type="application/json" id="mlcad-host-bridge">${config}</script>`
+    const re =
+      /<script\b[^>]*\bid\s*=\s*["']mlcad-host-bridge["'][^>]*>[\s\S]*?<\/script>/i
+    if (re.test(html)) return html.replace(re, tag)
+    if (/<\/head>/i.test(html)) {
+      return html.replace(/<\/head>/i, `${tag}</head>`)
+    }
+    if (/<body\b[^>]*>/i.test(html)) {
+      return html.replace(/<body\b[^>]*>/i, match => `${match}\n${tag}`)
+    }
+    return `${tag}\n${html}`
+  }
+
+  function htmlHasHostBridgeRuntime(html) {
+    return (
+      html.includes('mlightcad-html-viewer') ||
+      html.includes('mlcad-host-bridge')
+    )
+  }
+
+  function hideViewerChromeForHost() {
+    sendCommand({
+      type: 'set-chrome',
+      target: 'main-toolbar',
+      visible: false
+    })
+    sendCommand({
+      type: 'set-chrome',
+      target: 'shortcut-toolbar',
+      visible: false
+    })
+  }
+
+  function loadViewerFromHtmlText(html, label) {
+    if (!htmlHasHostBridgeRuntime(html)) {
+      setStrip(
+        'This HTML has no host-bridge runtime (export with hostBridge)',
+        true
+      )
+      missingEl.classList.add('visible')
+      viewerSourceSelect.value = resolveSourceAfterFileCancel()
+      syncViewerSourceUi()
+      return
+    }
+    const patched = ensureHostBridgeConfig(html)
+    const generation = ++loadGeneration
+    clearLocalViewer()
+    resetBridgeSession()
+    // Keep the original bytes so Reload re-injects a fresh parentOrigin.
+    localViewerHtml = html
+    localViewerLabel = label
+    usingSrcdoc = true
+    pendingHideChrome = true
+    // srcdoc documents share this page's origin (not opaque like blob:).
+    bridgeUrl = new URL(location.href)
+    viewerOrigin = location.origin
+    currentViewerHref = ''
+    viewerSourceSelect.value = 'file'
+    setViewerDocTitle(label)
+    syncViewerSourceUi()
+    iframe.removeAttribute('src')
+    iframe.src = 'about:blank'
+    requestAnimationFrame(() => {
+      if (generation !== loadGeneration) return
+      iframe.removeAttribute('src')
+      iframe.srcdoc = patched
+      bridgeProbe = 'ok'
+      setStrip(`Loaded ${label} via srcdoc — sending hello…`, false)
+    })
+  }
+
+  function loadViewer(href) {
+    clearLocalViewer()
+    const nextHref = withHostQuery(href)
+    const generation = ++loadGeneration
+    resetBridgeSession()
+    syncViewerOriginFromHref(nextHref)
+    currentViewerHref = nextHref
+    const label = displayViewerLabel(nextHref)
+    setViewerDocTitle(label.short, label.full)
+    // Keep the source select aligned with what we actually loaded.
+    try {
+      const loadedPath = new URL(nextHref, location.href).pathname
+      const defaultPath = new URL(DEFAULT_VIEWER, location.href).pathname
+      viewerSourceSelect.value =
+        loadedPath === defaultPath ? 'default' : 'url'
+    } catch {
+      /* keep current selection */
+    }
+    syncViewerSourceUi()
+    iframe.removeAttribute('srcdoc')
+    // Force a load even when navigating to the same URL.
+    iframe.src = 'about:blank'
+    requestAnimationFrame(() => {
+      if (generation !== loadGeneration) return
+      iframe.src = nextHref
+      probeViewer(nextHref)
+    })
+  }
+
+  function probeViewer(href) {
+    const url = new URL(href, location.href)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      bridgeProbe = 'ok'
+      syncViewerSourceUi()
+      tryStartBridge()
+      return
+    }
+    const headUrl = new URL(url.href)
+    headUrl.hash = ''
+    fetch(headUrl.href, { method: 'HEAD', redirect: 'manual' })
+      .then(response => {
+        const ok =
+          response.ok ||
+          response.status === 301 ||
+          response.status === 302 ||
+          response.status === 308
+        if (!ok) {
+          bridgeProbe = 'missing'
+          missingEl.classList.add('visible')
+          syncViewerSourceUi()
+          setStrip(`Missing viewer HTML (${response.status})`, true)
+          return
+        }
+        bridgeProbe = 'ok'
+        syncViewerSourceUi()
+        tryStartBridge()
+      })
+      .catch(() => {
+        bridgeProbe = 'missing'
+        missingEl.classList.add('visible')
+        syncViewerSourceUi()
+        setStrip('Could not reach viewer HTML', true)
+      })
+  }
+
   function post(message) {
     if (!iframe.contentWindow) return
-    iframe.contentWindow.postMessage(message, viewerOrigin)
+    iframe.contentWindow.postMessage(message, postTargetOrigin())
   }
 
   function sendCommand(command) {
@@ -389,7 +634,7 @@
 
   window.addEventListener('message', event => {
     if (event.source !== iframe.contentWindow) return
-    if (event.origin !== viewerOrigin) return
+    if (!acceptViewerMessageOrigin(event.origin)) return
     const data = event.data
     if (!data || data.channel !== CHANNEL) return
 
@@ -419,6 +664,10 @@
           features: data.state?.features
         })
         applyState(data.state)
+        if (pendingHideChrome) {
+          pendingHideChrome = false
+          hideViewerChromeForHost()
+        }
         break
       case 'state-changed':
         pushLog('state-changed', {
@@ -505,6 +754,8 @@
   })
 
   iframe.addEventListener('load', () => {
+    const src = iframe.getAttribute('src')
+    if (src === 'about:blank' && !iframe.srcdoc) return
     iframeLoaded = true
     tryStartBridge()
   })
@@ -515,30 +766,130 @@
     setStrip('Viewer failed to load', true)
   })
 
-  fetch(bridgeUrl.href, {
-    method: 'HEAD',
-    redirect: 'manual'
+  function syncViewerSourceUi() {
+    const mode = viewerSourceSelect.value
+    viewerSourceMode = mode
+    viewerUrlForm.hidden = mode !== 'url'
+    viewerFileHint.hidden = mode !== 'file'
+    viewerChooseFile.hidden = mode !== 'file'
+    const hasCurrent = Boolean(
+      (usingSrcdoc && localViewerHtml) || currentViewerHref
+    )
+    // Default: only the select. URL: form (+ readout when loaded).
+    // File: choose button + short hint (+ readout when loaded).
+    if (mode === 'default') {
+      viewerCurrentRow.hidden = true
+      return
+    }
+    viewerCurrentRow.hidden = mode === 'url' ? !hasCurrent : false
+    viewerSourceReadout.hidden = !hasCurrent
+    viewerReload.hidden = !hasCurrent
+    viewerReload.disabled = !hasCurrent
+  }
+
+  function openLocalViewerPicker() {
+    // Allow picking the same file again.
+    viewerFileInput.value = ''
+    viewerFileInput.click()
+  }
+
+  function resolveSourceAfterFileCancel() {
+    if (usingSrcdoc) return 'file'
+    if (!currentViewerHref) return 'default'
+    try {
+      const path = new URL(currentViewerHref, location.href).pathname
+      if (path.endsWith('/canteen-bridge.html')) return 'default'
+    } catch {
+      /* ignore */
+    }
+    return 'url'
+  }
+
+  viewerSourceSelect.addEventListener('change', () => {
+    const mode = viewerSourceSelect.value
+    if (mode === 'default') {
+      syncViewerSourceUi()
+      loadViewer(DEFAULT_VIEWER)
+      return
+    }
+    if (mode === 'url') {
+      syncViewerSourceUi()
+      viewerUrlInput.focus()
+      return
+    }
+    if (mode === 'file') {
+      syncViewerSourceUi()
+      openLocalViewerPicker()
+    }
   })
-    .then(response => {
-      const ok =
-        response.ok ||
-        response.status === 301 ||
-        response.status === 302 ||
-        response.status === 308
-      if (!ok) {
-        bridgeProbe = 'missing'
-        missingEl.classList.add('visible')
-        setStrip(`Missing canteen-bridge.html (${response.status})`, true)
+
+  viewerChooseFile.addEventListener('click', () => {
+    viewerSourceSelect.value = 'file'
+    syncViewerSourceUi()
+    openLocalViewerPicker()
+  })
+
+  viewerUrlForm.addEventListener('submit', event => {
+    event.preventDefault()
+    const raw = viewerUrlInput.value.trim()
+    if (!raw) {
+      setStrip('Enter a viewer HTML URL', true)
+      return
+    }
+    try {
+      const url = new URL(raw, location.href)
+      if (url.origin !== location.origin) {
+        setStrip('Custom URL must be same-origin for the host bridge', true)
         return
       }
-      bridgeProbe = 'ok'
-      tryStartBridge()
-    })
-    .catch(() => {
-      bridgeProbe = 'missing'
-      missingEl.classList.add('visible')
-      setStrip('Could not reach canteen-bridge.html', true)
-    })
+      viewerSourceSelect.value = 'url'
+      loadViewer(url.href)
+    } catch {
+      setStrip('Invalid viewer URL', true)
+    }
+  })
+
+  viewerFileInput.addEventListener('change', () => {
+    const file = viewerFileInput.files?.[0]
+    if (!file) {
+      viewerSourceSelect.value = resolveSourceAfterFileCancel()
+      syncViewerSourceUi()
+      return
+    }
+    viewerSourceSelect.value = 'file'
+    setStrip(`Reading ${file.name}…`, false)
+    const reader = new FileReader()
+    reader.onerror = () => {
+      setStrip(`Could not read ${file.name}`, true)
+    }
+    reader.onload = () => {
+      const text = typeof reader.result === 'string' ? reader.result : ''
+      if (!text) {
+        setStrip(`Empty file: ${file.name}`, true)
+        return
+      }
+      loadViewerFromHtmlText(text, file.name)
+    }
+    reader.readAsText(file)
+  })
+
+  // Chromium: user dismissed the picker without choosing a file.
+  viewerFileInput.addEventListener('cancel', () => {
+    viewerSourceSelect.value = resolveSourceAfterFileCancel()
+    syncViewerSourceUi()
+  })
+
+  viewerReload.addEventListener('click', () => {
+    if (usingSrcdoc && localViewerHtml) {
+      loadViewerFromHtmlText(
+        localViewerHtml,
+        localViewerLabel || 'Local HTML'
+      )
+      return
+    }
+    if (!currentViewerHref) return
+    loadViewer(currentViewerHref)
+  })
 
   rail.addEventListener('click', event => {
     const button = event.target.closest('button[data-cmd]')
@@ -795,4 +1146,28 @@
       .getElementById('log-toggle')
       .setAttribute('aria-expanded', String(!collapsed))
   })
+
+  function initialViewerHref() {
+    const fromQuery = new URLSearchParams(location.search).get('viewer')
+    if (fromQuery) {
+      try {
+        const url = new URL(fromQuery, location.href)
+        if (url.origin === location.origin) {
+          viewerSourceSelect.value = 'url'
+          viewerUrlInput.value = fromQuery
+          syncViewerSourceUi()
+          return url.href
+        }
+        setStrip('?viewer= must be a same-origin URL; using default', true)
+      } catch {
+        setStrip('Invalid ?viewer= URL; using default', true)
+      }
+    }
+    viewerSourceSelect.value = 'default'
+    syncViewerSourceUi()
+    return new URL(DEFAULT_VIEWER, location.href).href
+  }
+
+  syncViewerSourceUi()
+  loadViewer(initialViewerHref())
 })()

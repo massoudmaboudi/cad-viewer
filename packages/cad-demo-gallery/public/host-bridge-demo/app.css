@@ -76,7 +76,19 @@ a:hover {
   font-weight: 700;
 }
 
-.topbar p {
+.topbar .viewer-doc-title {
+  margin: 0.25rem 0 0;
+  max-width: min(52rem, 100%);
+  font-family: var(--font-mono);
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--cyan);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar .topbar-meta {
   margin: 0.2rem 0 0;
   color: var(--steel);
   font-size: 0.88rem;
@@ -574,7 +586,10 @@ body.bridge-pending .rail input {
   opacity: 0.55;
 }
 
-body.bridge-pending .rail .panel > summary {
+body.bridge-pending .rail .panel > summary,
+body.bridge-pending .rail .panel-viewer-source button,
+body.bridge-pending .rail .panel-viewer-source select,
+body.bridge-pending .rail .panel-viewer-source input {
   pointer-events: auto;
   opacity: 1;
 }
