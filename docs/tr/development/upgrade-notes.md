@@ -29,6 +29,10 @@ yakınlaştırmaya düğme atamak `invalid-command` ile reddedilir. `mouse-setti
 [HTML görüntüleyici ana bilgisayar köprüsü](./html-viewer-host-bridge#4-komut-katalogu) bölümüne bakın.
 :::
 
+::: info Yapılandırılabilir 3B dokunmatik gezinme
+`AcApSettings.touchNavigation3d`, serbest yörünge (3B) açıkken tek ve iki parmak jestlerini yapılandırır. Varsayılan `{ oneFinger: 'rotate', twoFinger: 'dolly-pan' }` olarak kalır (önceki sabit eşleme). 2B / yörünge dışı dokunma değişmez (`ONE=PAN`, `TWO=DOLLY_PAN`). Tam bir `AcApSettings` nesnesi oluşturan kod `touchNavigation3d` eklemelidir (ör. `touchNavigation3d: acapDefaultTouchNavigation3d()`); `Partial<AcApSettings>` kullananlar değişmez. HTML ana bilgisayar köprüsüne `set-touch-navigation-3d` ve `settings.touchNavigation3d` eklenir (yalnızca çalışma zamanı; 3B gezinme dışa aktarılmadıysa `unsupported`). Ayrıntılar için [HTML görüntüleyici ana bilgisayar köprüsü](./html-viewer-host-bridge#4-komut-katalogu) ve [İşlemler](../guide/operations#3d-orbit-touch) bölümlerine bakın.
+:::
+
 ## 1.8.8: HTML ana bilgisayar 3B yörünge kamera denetimi
 
 ::: info HTML ana bilgisayar 3B yörünge kamera denetimi

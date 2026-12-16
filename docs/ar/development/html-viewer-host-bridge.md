@@ -260,6 +260,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'get-state' }` | إرجاع `AcExHtmlHostState` الحالي؛ تستخدم `camera` وحدات التخطيط النشط، و`zoom` مقياس عرض. تسرد `features` أوامر الكاميرا المدعومة؛ ويبين `orbit.available` توفر المدار ثلاثي الأبعاد في التصدير والتخطيط النشطين |
 | `{ type: 'set-navigation', mode }`                        | `'select' \| 'pan' \| 'zoom-window'`                                                                                                                       |
 | `{ type: 'set-orbit', enabled }`                          | تمكين / تعطيل المدار ثلاثي الأبعاد في مساحة النموذج (`unsupported` عند عدم توفر التصدير ثلاثي الأبعاد / التخطيط)                                           |
+| `{ type: 'set-touch-navigation-3d', oneFinger, twoFinger }` | تعيين لمس المدار الحر ثلاثي الأبعاد وقت التشغيل فقط: `oneFinger` هو `'rotate' \| 'pan'` و`twoFinger` هو `'dolly-pan' \| 'dolly-rotate'`. الافتراضيات تطابق عارض 3D (`rotate` + `dolly-pan`). للتحرير القريب من AutoCAD Mobile (تحريك بإصبع واحد أثناء التحديد / الالتقاط الدقيق) استخدم `oneFinger: 'pan'`؛ وإن لزم المدار باللمس أيضًا فأضف `twoFinger: 'dolly-rotate'`. لمس ثنائي الأبعاد لا يتغير. يعيد `unsupported` إن لم يُصدَّر التنقل ثلاثي الأبعاد |
 | `{ type: 'set-chrome', target, visible }`                 | `'main-toolbar' \| 'shortcut-toolbar' \| 'viewcube'` — رؤية مستقلة لعناصر الواجهة                                                                          |
 | `{ type: 'set-camera', centerX, centerY, zoom }` | ضبط عرض 2D النشط بوحدات التخطيط؛ تُقيّد `zoom` بنطاق أدوات تحكم الكاميرا (`unsupported` في المدار). عند تفعيل المدار، استخدم الشكل `{ type: 'set-camera', position: { x, y, z }, target: { x, y, z }, zoom }` |
 | `{ type: 'pan', dx, dy }`                                 | تحريك بالبكسل وفق CSS؛ `dx` / `dy` الموجب يحرك محتوى الرسم يمينًا / أسفلًا. يجب أن يكون كل تغير ضمن ±1,000,000 (`unsupported` في المدار)                   |
@@ -342,6 +343,11 @@ function renderHostUi(_state: AcExHtmlHostState) {
     mouseBindings: {
       '2d': { select, pan, confirm }
       '3d': { select, pan, confirm, orbit }
+    }
+    /** وقت التشغيل فقط؛ يُتجاهل عند عدم توفر تصدير المدار / التخطيط. */
+    touchNavigation3d: {
+      oneFinger: 'rotate' | 'pan'
+      twoFinger: 'dolly-pan' | 'dolly-rotate'
     }
   }
 }

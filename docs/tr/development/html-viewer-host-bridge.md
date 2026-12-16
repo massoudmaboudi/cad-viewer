@@ -260,6 +260,7 @@ Komutlar görüntüleyici tarafında sıralanır: düzen değişimi bitmeden son
 | `{ type: 'get-state' }`                                   | Geçerli `AcExHtmlHostState` değerini döndürür; `camera` etkin yerleşim çizim birimlerini, `zoom` görünüm ölçeğini belirtir. `features` desteklenen kamera komutlarını listeler; `orbit.available` geçerli dışa aktarma ve yerleşimde 3B yörüngenin kullanılabilirliğini gösterir |
 | `{ type: 'set-navigation', mode }`                        | `'select' \| 'pan' \| 'zoom-window'`                                                                                                                                                                              |
 | `{ type: 'set-orbit', enabled }`                          | Model alanı 3B yörüngeyi açar / kapatır (3B dışa aktarma / düzen kullanılamıyorsa `unsupported`)                                                                                                                  |
+| `{ type: 'set-touch-navigation-3d', oneFinger, twoFinger }` | Yalnızca çalışma zamanı 3B serbest yörünge dokunma eşlemesi: `oneFinger` `'rotate' \| 'pan'`, `twoFinger` `'dolly-pan' \| 'dolly-rotate'`. Varsayılanlar 3B görüntüleyiciyle aynıdır (`rotate` + `dolly-pan`). AutoCAD Mobile benzeri düzenleme (seçim / hassas nokta sırasında tek parmak kaydırma) için `oneFinger: 'pan'`; dokunmayla hâlâ yörünge gerekiyorsa `twoFinger: 'dolly-rotate'`. 2B dokunma değişmez. 3B gezinme dışa aktarılmadıysa `unsupported` |
 | `{ type: 'set-chrome', target, visible }`                 | `'main-toolbar' \| 'shortcut-toolbar' \| 'viewcube'` — bağımsız arayüz görünürlüğü                                                                                                                                |
 | `{ type: 'set-camera', centerX, centerY, zoom }`          | Etkin 2B görünümü yerleşim birimleriyle ayarlar; `zoom` kamera denetim aralığına kısıtlanır (yörüngede `unsupported`). Yörünge etkin olduğunda `{ type: 'set-camera', position: { x, y, z }, target: { x, y, z }, zoom }` biçimini kullanın |
 | `{ type: 'pan', dx, dy }`                                 | CSS pikseliyle kaydırır; pozitif `dx` / `dy` çizim içeriğini sağa / aşağı taşır. Her değer ±1.000.000 içinde olmalıdır (yörüngede `unsupported`)                                                                  |
@@ -342,6 +343,11 @@ Komutlar görüntüleyici tarafında sıralanır: düzen değişimi bitmeden son
     mouseBindings: {
       '2d': { select, pan, confirm }
       '3d': { select, pan, confirm, orbit }
+    }
+    /** Yalnızca çalışma zamanı; yörünge dışa aktarma / düzen yoksa yok sayılır. */
+    touchNavigation3d: {
+      oneFinger: 'rotate' | 'pan'
+      twoFinger: 'dolly-pan' | 'dolly-rotate'
     }
   }
 }

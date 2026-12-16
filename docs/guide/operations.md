@@ -30,6 +30,18 @@ The following gestures are supported when viewing a drawing:
 | Two-finger pan | Touch the drawing area with two fingers, keeping the distance between them constant, and move to change the drawing position |
 | Pinch | Change the distance between two fingers to zoom in or out |
 
+### 3D orbit touch {#3d-orbit-touch}
+
+When free orbit (3D) is on, touch defaults follow a common 3D viewer mapping—not AutoCAD Mobile (which has no 3D orbit):
+
+| Gesture | Default effect |
+|---|---|
+| One-finger drag | Rotate (orbit) the view |
+| Two-finger drag | Pan |
+| Pinch | Zoom (dolly) |
+
+Hosts and apps can change this through `AcApSettings.touchNavigation3d` or the HTML host command `set-touch-navigation-3d`. To stay closer to AutoCAD Mobile–style editing (one-finger pan while selecting / precise pick), set `oneFinger: 'pan'`; if touch still needs orbit, pair it with `twoFinger: 'dolly-rotate'`. Turning free orbit off restores the browse-mode one-finger pan above.
+
 ### Edit Mode
 
 In drawing and editing states, the following are supported in addition to the browse gestures:

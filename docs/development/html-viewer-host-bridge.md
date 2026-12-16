@@ -270,6 +270,7 @@ final camera); relative `pan` does not coalesce.
 | `{ type: 'get-state' }`                                   | Return current `AcExHtmlHostState`; `camera` uses active-layout units and `zoom` is a view scale, not pixels per unit. `features` lists supported camera commands |
 | `{ type: 'set-navigation', mode }`                        | `'select' \| 'pan' \| 'zoom-window'`                                                                                                                              |
 | `{ type: 'set-orbit', enabled }`                          | Enable / disable model-space 3D orbit (`unsupported` when 3D export / layout is unavailable)                                                                      |
+| `{ type: 'set-touch-navigation-3d', oneFinger, twoFinger }` | Runtime-only 3D free-orbit touch mapping: `oneFinger` is `'rotate' \| 'pan'`, `twoFinger` is `'dolly-pan' \| 'dolly-rotate'`. Defaults match the 3D viewer (`rotate` + `dolly-pan`). For AutoCAD Mobile–like editing (one-finger pan while picking), use `oneFinger: 'pan'` and optionally `twoFinger: 'dolly-rotate'` when touch must still orbit. 2D touch is unchanged. `unsupported` when 3D navigation was not exported |
 | `{ type: 'set-chrome', target, visible }`                 | `'main-toolbar' \| 'shortcut-toolbar' \| 'viewcube'` — independent chrome visibility                                                                              |
 | `{ type: 'set-camera', centerX, centerY, zoom }`          | Set the active 2D view in layout units; `zoom` is clamped to the camera controls' range (`unsupported` in orbit). In orbit, use `{ type: 'set-camera', position: { x, y, z }, target: { x, y, z }, zoom }` while orbit is active |
 | `{ type: 'pan', dx, dy }`                                 | Pan by CSS pixels; positive `dx` / `dy` moves drawing content right / down. Each delta must be within ±1,000,000 (`unsupported` in orbit)                         |
@@ -352,6 +353,11 @@ Measure and markup commands require `viewerMode: 'measure'` (the default). View-
     mouseBindings: {
       '2d': { select, pan, confirm }
       '3d': { select, pan, confirm, orbit }
+    }
+    /** Runtime-only; ignored when orbit export / layout is unavailable. */
+    touchNavigation3d: {
+      oneFinger: 'rotate' | 'pan'
+      twoFinger: 'dolly-pan' | 'dolly-rotate'
     }
   }
 }

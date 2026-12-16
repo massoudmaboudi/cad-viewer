@@ -30,6 +30,18 @@ title: İşlem Yöntemleri
 | İki parmak kaydır | Çizim alanına iki parmakla dokun, parmaklar arası mesafeyi koruyarak hareket ettir; çizim konumunu değiştirir |
 | İki parmak kıstır | İki parmak arasındaki mesafeyi değiştir; görünümü yakınlaştır veya uzaklaştır |
 
+### 3B yörünge dokunması {#3d-orbit-touch}
+
+Serbest yörünge (3B) açıkken dokunma varsayılanları yaygın bir 3B görüntüleyici eşlemesini izler — AutoCAD Mobile değildir (3B yörünge yoktur):
+
+| Jest | Varsayılan sonuç |
+|---|---|
+| Tek parmak sürükle | Görünümü döndür (yörünge) |
+| İki parmak sürükle | Kaydır (pan) |
+| Kıstır | Yakınlaştır / uzaklaştır (dolly) |
+
+Ana bilgisayarlar ve uygulamalar bunu `AcApSettings.touchNavigation3d` veya HTML ana bilgisayar komutu `set-touch-navigation-3d` ile değiştirebilir. AutoCAD Mobile benzeri düzenleme (seçim / hassas nokta sırasında tek parmak kaydırma) için `oneFinger: 'pan'` kullanın; dokunmayla hâlâ yörünge gerekiyorsa `twoFinger: 'dolly-rotate'` ekleyin. Serbest yörünge kapatılınca yukarıdaki gezinme modundaki tek parmak kaydırmaya dönülür.
+
 ### Düzenleme modu
 
 Çizim ve düzenleme durumunda, gezinme jestlerine ek olarak aşağıdakiler de desteklenir:

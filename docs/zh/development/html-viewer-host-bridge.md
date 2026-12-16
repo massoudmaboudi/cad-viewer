@@ -259,6 +259,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'get-state' }`                                   | 返回当前 `AcExHtmlHostState`；`camera` 使用当前布局绘图单位，`zoom` 是视图比例（不是每单位像素数）。`features` 列出支持的相机命令，`orbit.available` 表示当前导出和布局是否支持 3D 轨道 |
 | `{ type: 'set-navigation', mode }`                        | `'select' \| 'pan' \| 'zoom-window'`                                                                                              |
 | `{ type: 'set-orbit', enabled }`                          | 开启 / 关闭模型空间三维环绕（三维导出或当前布局不可用时返回 `unsupported`）                                                       |
+| `{ type: 'set-touch-navigation-3d', oneFinger, twoFinger }` | 仅运行时的 3D 自由环绕触摸映射：`oneFinger` 为 `'rotate' \| 'pan'`，`twoFinger` 为 `'dolly-pan' \| 'dolly-rotate'`。默认与 3D 查看器一致（`rotate` + `dolly-pan`）。若要贴近 AutoCAD Mobile 式编辑（选择 / 精确定点时一指仍平移），使用 `oneFinger: 'pan'`；触摸仍需环绕时可配 `twoFinger: 'dolly-rotate'`。二维触摸不变。未导出 3D 导航时返回 `unsupported` |
 | `{ type: 'set-chrome', target, visible }`                 | `'main-toolbar' \| 'shortcut-toolbar' \| 'viewcube'` — 独立控制界面可见性                                                         |
 | `{ type: 'set-camera', centerX, centerY, zoom }` | 以布局单位设置活动 2D 视图；`zoom` 限制在相机控件范围内（轨道视图中返回 `unsupported`）。轨道模式启用后，改用 `{ type: 'set-camera', position: { x, y, z }, target: { x, y, z }, zoom }` |
 | `{ type: 'pan', dx, dy }`                                 | 按 CSS 像素平移；正 `dx` / `dy` 会使图形内容向右 / 下移动。每个值须在 ±1,000,000 范围内（轨道视图中返回 `unsupported`）           |
@@ -341,6 +342,11 @@ function renderHostUi(_state: AcExHtmlHostState) {
     mouseBindings: {
       '2d': { select, pan, confirm }
       '3d': { select, pan, confirm, orbit }
+    }
+    /** 仅运行时；环绕导出 / 布局不可用时忽略。 */
+    touchNavigation3d: {
+      oneFinger: 'rotate' | 'pan'
+      twoFinger: 'dolly-pan' | 'dolly-rotate'
     }
   }
 }

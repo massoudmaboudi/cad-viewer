@@ -260,6 +260,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'get-state' }`                                   | 현재 `AcExHtmlHostState`를 반환합니다. `camera`는 활성 레이아웃 도면 단위이고 `zoom`은 단위당 픽셀 수가 아닌 배율입니다. `features`에는 지원되는 카메라 명령이 표시되며 `orbit.available`은 현재 내보내기와 레이아웃에서 3D 궤도를 사용할 수 있는지 나타냅니다 |
 | `{ type: 'set-navigation', mode }`                        | `'select' \| 'pan' \| 'zoom-window'`                                                                                                                                        |
 | `{ type: 'set-orbit', enabled }`                          | 모형 공간 3D 궤도 켜기 / 끄기(3D 내보내기 / 레이아웃을 사용할 수 없으면 `unsupported`)                                                                                      |
+| `{ type: 'set-touch-navigation-3d', oneFinger, twoFinger }` | 런타임 전용 3D 자유 궤도 터치 매핑. `oneFinger`는 `'rotate' \| 'pan'`, `twoFinger`는 `'dolly-pan' \| 'dolly-rotate'`. 기본값은 3D 뷰어와 동일(`rotate` + `dolly-pan`). AutoCAD Mobile에 가까운 편집(선택/정밀 픽 중에도 한 손가락 팬)에는 `oneFinger: 'pan'`. 터치로도 궤도가 필요하면 `twoFinger: 'dolly-rotate'`. 2D 터치는 그대로. 3D 탐색이 내보내지지 않았으면 `unsupported` |
 | `{ type: 'set-chrome', target, visible }`                 | `'main-toolbar' \| 'shortcut-toolbar' \| 'viewcube'` — 크롬 표시를 독립적으로 제어                                                                                          |
 | `{ type: 'set-camera', centerX, centerY, zoom }`          | 활성 2D 뷰를 레이아웃 단위로 설정합니다. `zoom`은 카메라 컨트롤 범위로 제한됩니다(궤도 중 `unsupported`). 궤도 중에는 `{ type: 'set-camera', position: { x, y, z }, target: { x, y, z }, zoom }` 형식을 사용합니다 |
 | `{ type: 'pan', dx, dy }`                                 | CSS 픽셀만큼 이동합니다. 양의 `dx` / `dy`는 도면 내용을 오른쪽 / 아래로 옮깁니다. 각 값은 ±1,000,000 이내여야 합니다(궤도 중 `unsupported`)                                 |
@@ -342,6 +343,11 @@ function renderHostUi(_state: AcExHtmlHostState) {
     mouseBindings: {
       '2d': { select, pan, confirm }
       '3d': { select, pan, confirm, orbit }
+    }
+    /** 런타임 전용. 궤도 내보내기 / 레이아웃을 사용할 수 없으면 무시. */
+    touchNavigation3d: {
+      oneFinger: 'rotate' | 'pan'
+      twoFinger: 'dolly-pan' | 'dolly-rotate'
     }
   }
 }

@@ -260,6 +260,7 @@ function renderHostUi(_state: AcExHtmlHostState) {
 | `{ type: 'get-state' }`                                   | 現在の `AcExHtmlHostState` を返す。`camera` はアクティブ レイアウトの作図単位、`zoom` は表示倍率です。`features` は `set-camera`、`pan`、`fit-bounds`、`orbit-camera` を示し、`orbit.available` は現在の書き出し / レイアウトで 3D オービットを使えるかを示します |
 | `{ type: 'set-navigation', mode }`                        | `'select' \| 'pan' \| 'zoom-window'`                                                                                                                                                         |
 | `{ type: 'set-orbit', enabled }`                          | モデル空間の 3D オービットを有効 / 無効（3D 書き出し / レイアウト不可時は `unsupported`）                                                                                                    |
+| `{ type: 'set-touch-navigation-3d', oneFinger, twoFinger }` | 実行時のみの 3D フリーオービット タッチ割り当て。`oneFinger` は `'rotate' \| 'pan'`、`twoFinger` は `'dolly-pan' \| 'dolly-rotate'`。既定は 3D ビューアと同じ（`rotate` + `dolly-pan`）。AutoCAD Mobile に近い編集（選択 / 精密ピック中も 1 本指パン）には `oneFinger: 'pan'`。タッチでもオービットが必要なら `twoFinger: 'dolly-rotate'`。2D タッチは不変。3D 操作が書き出されていない場合は `unsupported` |
 | `{ type: 'set-chrome', target, visible }`                 | `'main-toolbar' \| 'shortcut-toolbar' \| 'viewcube'` — 各 UI の表示を独立制御                                                                                                                |
 | `{ type: 'set-camera', centerX, centerY, zoom }`          | アクティブな 2D ビューをレイアウト単位で設定。`zoom` はカメラ操作範囲に収められます（オービット中は `unsupported`）。オービット中は `{ type: 'set-camera', position: { x, y, z }, target: { x, y, z }, zoom }` を使用します |
 | `{ type: 'pan', dx, dy }`                                 | CSS ピクセルでパン。正の `dx` / `dy` は図面を右 / 下へ移動します。各値は ±1,000,000 以内（オービット中は `unsupported`）                                                                     |
@@ -342,6 +343,11 @@ function renderHostUi(_state: AcExHtmlHostState) {
     mouseBindings: {
       '2d': { select, pan, confirm }
       '3d': { select, pan, confirm, orbit }
+    }
+    /** 実行時のみ。オービット書き出し / レイアウト不可時は無視。 */
+    touchNavigation3d: {
+      oneFinger: 'rotate' | 'pan'
+      twoFinger: 'dolly-pan' | 'dolly-rotate'
     }
   }
 }

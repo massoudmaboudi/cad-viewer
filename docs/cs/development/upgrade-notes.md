@@ -28,6 +28,10 @@ otevření nebo `set-mouse-bindings`, dokud je dialog otevřený, vrací `busy`.
 Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#4-katalog-příkazů).
 :::
 
+::: info Konfigurovatelná 3D dotyková navigace
+`AcApSettings.touchNavigation3d` nastavuje gesta jedním a dvěma prsty při zapnutém volném orbitu (3D). Výchozí hodnota zůstává `{ oneFinger: 'rotate', twoFinger: 'dolly-pan' }` (dřívější pevné mapování). Dotyk ve 2D / mimo orbit se nemění (`ONE=PAN`, `TWO=DOLLY_PAN`). Kód vytvářející úplný objekt `AcApSettings` musí přidat `touchNavigation3d` (např. `touchNavigation3d: acapDefaultTouchNavigation3d()`); uživatelé `Partial<AcApSettings>` nic nemění. Hostitelský most HTML přidává `set-touch-navigation-3d` a `settings.touchNavigation3d` (jen za běhu; bez exportované 3D navigace vrací `unsupported`). Viz [Hostitelský most HTML prohlížeče](./html-viewer-host-bridge#4-katalog-příkazů) a [Operace](../guide/operations#3d-orbit-touch).
+:::
+
 ## 1.8.8: Ovládání 3D orbitové kamery HTML hostitele
 
 ::: info Ovládání 3D orbitové kamery HTML hostitele

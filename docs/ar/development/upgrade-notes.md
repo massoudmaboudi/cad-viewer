@@ -27,6 +27,10 @@ title: 'سجل تغييرات الترقية حسب الإصدار'
 يُرجع `busy`. راجع [جسر مضيف عارض HTML](./html-viewer-host-bridge#4-كتالوج-الأوامر).
 :::
 
+::: info تنقل لمس ثلاثي الأبعاد قابل للتهيئة
+يضبط `AcApSettings.touchNavigation3d` إيماءات الإصبع الواحد والإصبعين أثناء المدار الحر (ثلاثي الأبعاد). تبقى الافتراضيات `{ oneFinger: 'rotate', twoFinger: 'dolly-pan' }` (التعيين الثابت السابق). لمس ثنائي الأبعاد / خارج المدار لا يتغير (`ONE=PAN`، `TWO=DOLLY_PAN`). يجب على الشيفرة التي تنشئ كائن `AcApSettings` كاملًا إضافة `touchNavigation3d` (مثل `touchNavigation3d: acapDefaultTouchNavigation3d()`)؛ مستخدمو `Partial<AcApSettings>` لا يحتاجون تعديلًا. يضيف جسر مضيف HTML الأمر `set-touch-navigation-3d` والحقل `settings.touchNavigation3d` (وقت التشغيل فقط؛ `unsupported` إن لم يُصدَّر التنقل ثلاثي الأبعاد). راجع [جسر مضيف عارض HTML](./html-viewer-host-bridge#4-كتالوج-الأوامر) و[العمليات](../guide/operations#3d-orbit-touch).
+:::
+
 ## 1.8.8: التحكم بكاميرا المدار ثلاثية الأبعاد لمضيف HTML
 
 ::: info التحكم بكاميرا المدار ثلاثية الأبعاد لمضيف HTML

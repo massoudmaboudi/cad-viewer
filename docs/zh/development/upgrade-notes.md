@@ -27,6 +27,10 @@ HTML 宿主桥新增 `mouse-settings` 与 `set-mouse-bindings`，并在
 [HTML 查看器宿主桥接](./html-viewer-host-bridge#4-命令一览)。
 :::
 
+::: info 可配置的 3D 触摸导航
+`AcApSettings.touchNavigation3d` 在开启自由环绕（free orbit）时配置一指与两指手势。默认仍为 `{ oneFinger: 'rotate', twoFinger: 'dolly-pan' }`（此前硬编码的 free-orbit 映射）。二维 / 非环绕触摸不变（`ONE=PAN`，`TWO=DOLLY_PAN`）。构造完整 `AcApSettings` 的代码须增加 `touchNavigation3d`（例如 `touchNavigation3d: acapDefaultTouchNavigation3d()`）；使用 `Partial<AcApSettings>` 的无需改动。HTML 宿主桥新增 `set-touch-navigation-3d` 与 `settings.touchNavigation3d`（仅运行时；未导出 3D 导航时返回 `unsupported`）。详见 [HTML 查看器宿主桥接](./html-viewer-host-bridge#4-命令一览) 与 [操作说明](../guide/operations#3d-orbit-touch)。
+:::
+
 ## 1.8.8：HTML 宿主 3D 轨道相机控制
 
 ::: info HTML 宿主 3D 轨道相机控制

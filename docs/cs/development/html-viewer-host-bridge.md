@@ -260,6 +260,7 @@ Příkazy se serializují na straně prohlížeče: přepnutí rozvržení skon�
 | `{ type: 'get-state' }`                                   | Vrátí aktuální `AcExHtmlHostState`; `camera` používá jednotky aktivního rozvržení a `zoom` je měřítko pohledu. `features` uvádí podporované příkazy kamery; `orbit.available` říká, zda aktuální export a rozvržení podporují 3D orbit |
 | `{ type: 'set-navigation', mode }`                        | `'select' \| 'pan' \| 'zoom-window'`                                                                                                                                                        |
 | `{ type: 'set-orbit', enabled }`                          | Zapne / vypne 3D orbit v modelovém prostoru (`unsupported`, pokud 3D export / rozvržení není k dispozici)                                                                                   |
+| `{ type: 'set-touch-navigation-3d', oneFinger, twoFinger }` | Mapování 3D volného orbitu jen za běhu: `oneFinger` je `'rotate' \| 'pan'`, `twoFinger` je `'dolly-pan' \| 'dolly-rotate'`. Výchozí hodnoty odpovídají 3D prohlížeči (`rotate` + `dolly-pan`). Pro úpravy blízké AutoCAD Mobile (posun jedním prstem při výběru / přesném výběru) použijte `oneFinger: 'pan'`; pokud má dotyk stále orbitovat, doplňte `twoFinger: 'dolly-rotate'`. Dotyk ve 2D se nemění. Bez exportované 3D navigace vrací `unsupported` |
 | `{ type: 'set-chrome', target, visible }`                 | `'main-toolbar' \| 'shortcut-toolbar' \| 'viewcube'` — nezávislá viditelnost rozhraní                                                                                                       |
 | `{ type: 'set-camera', centerX, centerY, zoom }`          | Nastaví aktivní 2D pohled v jednotkách rozvržení; `zoom` se omezí na rozsah ovládání kamery (`unsupported` v orbitu). V aktivním orbitu použijte tvar `{ type: 'set-camera', position: { x, y, z }, target: { x, y, z }, zoom }` |
 | `{ type: 'pan', dx, dy }`                                 | Posune pohled o CSS pixely; kladné `dx` / `dy` posune obsah doprava / dolů. Každý posun musí být v rozsahu ±1 000 000 (`unsupported` v orbitu)                                              |
@@ -342,6 +343,11 @@ Příkazy měření a markup vyžadují `viewerMode: 'measure'` (výchozí). Exp
     mouseBindings: {
       '2d': { select, pan, confirm }
       '3d': { select, pan, confirm, orbit }
+    }
+    /** Jen za běhu; ignorováno, pokud orbitový export / rozvržení není k dispozici. */
+    touchNavigation3d: {
+      oneFinger: 'rotate' | 'pan'
+      twoFinger: 'dolly-pan' | 'dolly-rotate'
     }
   }
 }

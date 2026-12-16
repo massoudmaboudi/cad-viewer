@@ -28,6 +28,10 @@ HTML ホストブリッジに `mouse-settings` と `set-mouse-bindings` が追�
 [HTML ビューア ホストブリッジ](./html-viewer-host-bridge#4-コマンド一覧)を参照してください。
 :::
 
+::: info 設定可能な 3D タッチ操作
+`AcApSettings.touchNavigation3d` はフリーオービット（3D）中の 1 本指 / 2 本指ジェスチャーを設定します。既定はこれまでどおり `{ oneFinger: 'rotate', twoFinger: 'dolly-pan' }`（以前のハードコード）です。2D / 非オービットのタッチは変わりません（`ONE=PAN`、`TWO=DOLLY_PAN`）。完全な `AcApSettings` を組み立てるコードは `touchNavigation3d` を追加してください（例: `touchNavigation3d: acapDefaultTouchNavigation3d()`）。`Partial<AcApSettings>` 利用者は変更不要です。HTML ホストブリッジに `set-touch-navigation-3d` と `settings.touchNavigation3d` が追加されます（実行時のみ。3D 操作が書き出されていない場合は `unsupported`）。詳細は [HTML ビューア ホストブリッジ](./html-viewer-host-bridge#4-コマンド一覧) と [操作](../guide/operations#3d-orbit-touch) を参照してください。
+:::
+
 ## 1.8.8: HTML ホスト 3D オービット カメラ操作
 
 ::: info HTML ホスト 3D オービット カメラ操作

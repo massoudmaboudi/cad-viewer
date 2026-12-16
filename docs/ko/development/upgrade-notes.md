@@ -28,6 +28,10 @@ HTML 호스트 브리지에 `mouse-settings`와 `set-mouse-bindings`가 추가�
 [HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#4-명령-카탈로그)를 참조하세요.
 :::
 
+::: info 구성 가능한 3D 터치 탐색
+`AcApSettings.touchNavigation3d`는 자유 궤도(3D)가 켜져 있을 때 한 손가락·두 손가락 제스처를 설정합니다. 기본값은 이전과 같이 `{ oneFinger: 'rotate', twoFinger: 'dolly-pan' }`(기존 하드코딩)입니다. 2D / 비궤도 터치는 그대로입니다(`ONE=PAN`, `TWO=DOLLY_PAN`). 완전한 `AcApSettings` 객체를 만드는 코드는 `touchNavigation3d`를 추가해야 합니다(예: `touchNavigation3d: acapDefaultTouchNavigation3d()`). `Partial<AcApSettings>` 사용자는 변경할 필요가 없습니다. HTML 호스트 브리지에 `set-touch-navigation-3d`와 `settings.touchNavigation3d`가 추가됩니다(런타임 전용, 3D 탐색이 내보내지지 않았으면 `unsupported`). 자세한 내용은 [HTML 뷰어 호스트 브리지](./html-viewer-host-bridge#4-명령-카탈로그)와 [조작](../guide/operations#3d-orbit-touch)을 참조하세요.
+:::
+
 ## 1.8.8: HTML 호스트 3D 궤도 카메라 제어
 
 ::: info HTML 호스트 3D 궤도 카메라 제어

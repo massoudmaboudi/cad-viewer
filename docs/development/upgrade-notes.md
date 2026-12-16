@@ -42,6 +42,20 @@ gesture. `mouse-settings` returns `awaiting-user`; reopening it or calling
 [HTML Viewer Host Bridge](./html-viewer-host-bridge#4-command-catalog).
 :::
 
+::: info Configurable 3D touch navigation
+`AcApSettings.touchNavigation3d` configures one- and two-finger gestures while
+free orbit is on. Defaults stay `{ oneFinger: 'rotate', twoFinger: 'dolly-pan' }`
+(the previous hardcoded free-orbit mapping). 2D / non-orbit touch is unchanged
+(`ONE=PAN`, `TWO=DOLLY_PAN`). Code that builds a full `AcApSettings` object must
+add `touchNavigation3d` (for example
+`touchNavigation3d: acapDefaultTouchNavigation3d()`); `Partial<AcApSettings>`
+callers need no change. The HTML host bridge adds
+`set-touch-navigation-3d` and `settings.touchNavigation3d` (runtime-only;
+`unsupported` when 3D navigation was not exported). See
+[HTML Viewer Host Bridge](./html-viewer-host-bridge#4-command-catalog) and
+[Operations](../guide/operations#3d-orbit-touch).
+:::
+
 ## 1.8.8: HTML host orbit camera control
 
 ::: info HTML host orbit camera control
